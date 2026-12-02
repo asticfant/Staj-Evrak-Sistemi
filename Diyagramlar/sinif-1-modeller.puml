@@ -77,11 +77,16 @@ package "Models" {
     + DosyaTuru : DosyaTuru
     + Durum : DocumentDurum {readOnly}
     + YuklenmeTarihi : DateTime
+    + DegisiklikSayisi : int {readOnly}
+    + SonDegisiklikTarihi : DateTime? {readOnly}
+    + DegisiklikNedeni : string? {readOnly}
+    + OnaydanSonraDegisti : bool {readOnly}
     + IncelemeyeAl()
     + HataliOlarakIsaretle()
     + Onayla()
     + Tamamla()
     + YenidenKontrolEt()
+    + DosyaDegistir(yeniYol : string, yeniTur : DosyaTuru, neden : string)
     + DegistirilebilirMi(rol : UserRole) : bool
     + DurumAta(yeni : DocumentDurum, yapanRol : UserRole)
     - DurumDegistir(yeni : DocumentDurum)

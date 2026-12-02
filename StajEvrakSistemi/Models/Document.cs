@@ -14,6 +14,14 @@ public class Document
     public DocumentDurum Durum { get; private set; } = DocumentDurum.Yuklendi;
     public DateTime YuklenmeTarihi { get; set; } = DateTime.UtcNow;
 
+    // Öğrencinin belgeyi sonradan değiştirmesi (onaylanmış olsa bile, Tamamlandı hariç)
+    public int DegisiklikSayisi { get; private set; }
+    public DateTime? SonDegisiklikTarihi { get; private set; }
+    public string? DegisiklikNedeni { get; private set; }
+
+    /// <summary>Belge bir kez Onaylandı olduktan sonra değiştirildiyse admin bunu ayrıca görür.</summary>
+    public bool OnaydanSonraDegisti { get; private set; }
+
     public StajBilgisi? StajBilgisi { get; set; }
     public List<OkunanAlan> OkunanAlanlar { get; set; } = new();
     public List<ValidationIssue> Hatalar { get; set; } = new();
@@ -55,6 +63,31 @@ public class Document
             throw new InvalidOperationException("Sadece Hatalı/Eksik belge yeniden kontrol edilebilir.");
         }
         DurumDegistir(DocumentDurum.Inceleniyor);
+    }
+
+    /// <summary>
+    /// Öğrenci belgesini yeni bir dosyayla değiştirir. Onaylandı belge de değiştirilebilir;
+    /// ancak yeni dosya otomatik kontrolden yeniden geçer ve Tamamlandı olması için admin onayı (2. onay) gerekir.
+    /// Tamamlandı belge öğrenci tarafından değiştirilemez.
+    /// </summary>
+    public void DosyaDegistir(string yeniYol, DosyaTuru yeniTur, string neden)
+    {
+        if (Durum == DocumentDurum.Tamamlandi)
+        {
+            throw new InvalidOperationException("Tamamlanmış belge değiştirilemez; değişiklik için admin ile iletişime geçin.");
+        }
+
+        if (Durum == DocumentDurum.Onaylandi)
+        {
+            OnaydanSonraDegisti = true;
+        }
+
+        DosyaYolu = yeniYol;
+        DosyaTuru = yeniTur;
+        DegisiklikSayisi++;
+        SonDegisiklikTarihi = DateTime.UtcNow;
+        DegisiklikNedeni = neden;
+        Durum = DocumentDurum.Inceleniyor; // yeni dosya yeniden kontrol edilecek
     }
 
     /// <summary>Tamamlandı belgeyi yalnızca Admin değiştirebilir / silebilir.</summary>

@@ -31,23 +31,43 @@ package "Readers" {
   interface IDocumentReader {
     + Oku(dosyaYolu : string) : Dictionary<string,string>
   }
-  abstract class EtiketliOkuyucu {
+  abstract class Ek16FormOkuyucu {
     + Oku(dosyaYolu : string) : Dictionary<string,string>
-    # {abstract} SatirlariOku(dosyaYolu : string) : IEnumerable<string>
-    - {static} EtiketiSadelestir(etiket : string) : string
+    # {abstract} TablolariOku(dosyaYolu : string) : FormIcerigi
   }
   class DocxReader {
-    # SatirlariOku(dosyaYolu : string) : IEnumerable<string>
-    - TabloSatiriniOku(satir) : IEnumerable<string>
+    # TablolariOku(dosyaYolu : string) : FormIcerigi
+    - {static} HucreMetni(tc : XElement) : string
   }
   class PdfReader {
-    # SatirlariOku(dosyaYolu : string) : IEnumerable<string>
-    - Satirlar(sayfa) : IEnumerable<string>
+    # TablolariOku(dosyaYolu : string) : FormIcerigi
+    - {static} CizgileriTopla(sayfa : Page)
+    - {static} KelimeleriBirlestir(kelimeler, hucreGenisligi) : string
+  }
+  class FormIcerigi {
+    + Tablolar : List<FormTablosu>
+  }
+  class FormTablosu {
+    + Satirlar : List<List<FormHucresi>>
+  }
+  class FormHucresi {
+    + Metin : string
+    + ResimVar : bool
+  }
+  class Ek16FormCozumleyici <<static>> {
+    + Coz(icerik : FormIcerigi) : Dictionary<string,string>
+    + Sadelestir(metin : string) : string
+    - BolumBul(tablo) : Bolum
+    - EtiketliTabloyuOku(tablo, etiketler, sonuc)
+    - ImzaKaseOku(tablo, sonuc)
+    - OnaylariOku(tablo, sonuc)
   }
   class OcrReader <<planlanan>>
   class Ek16Alanlari <<static>> {
-    + AdSoyad, TcKimlikNo, OgrenciNo, ...
-    + StajBaslangic, StajBitis, IsyeriAdi, ...
+    + Öğrenci: TcKimlikNo, Uyruk, AdSoyad, OgrenciNo, ...
+    + Staj yeri: IsyeriAdi, StajBaslangic, StajGunSayisi, ...
+    + İşveren: IsverenAdSoyad, IsverenImzaKase, ...
+    + Onay: OgrenciOnayi, DanismanOnayi
   }
   class OkuyucuSecici {
     + Sec(tur : DosyaTuru) : IDocumentReader
@@ -78,9 +98,15 @@ package "Validators (alan kuralları vizede, belge kuralları final – Bölüm 
   class MuhendisSayisiKurali <<planlanan>>
 }
 
-IDocumentReader <|.. EtiketliOkuyucu
-EtiketliOkuyucu <|-- DocxReader
-EtiketliOkuyucu <|-- PdfReader
+IDocumentReader <|.. Ek16FormOkuyucu
+Ek16FormOkuyucu <|-- DocxReader
+Ek16FormOkuyucu <|-- PdfReader
+Ek16FormOkuyucu ..> Ek16FormCozumleyici
+DocxReader ..> FormIcerigi : üretir
+PdfReader ..> FormIcerigi : üretir
+FormIcerigi *-- FormTablosu
+FormTablosu *-- FormHucresi
+Ek16FormCozumleyici ..> FormIcerigi
 IDocumentReader <|.. OcrReader
 OkuyucuSecici ..> IDocumentReader
 
@@ -112,16 +138,19 @@ ComparisonService ..> StajBilgisi
 ComparisonService ..> VeriSetiKaydi
 ComparisonService ..> ValidationIssue
 ComparisonService ..> Ek16Alanlari : alan adları
-EtiketliOkuyucu ..> Ek16Alanlari
+Ek16FormCozumleyici ..> Ek16Alanlari
 
 note bottom of PdfReader
-  Vizede metin tabanlı PDF (PdfPig) ve .docx (OpenXml).
+  PDF'te tablo yok: yatay/dikey çizgilerden hücreler kurulur,
+  kelimeler orta noktalarına göre hücrelere dağıtılır (PdfPig).
+  .docx bir ZIP'tir: word/document.xml'deki w:tbl okunur.
   Taranmış PDF / JPEG / PNG / .doc → OcrReader (final).
 end note
 
-note top of EtiketliOkuyucu
+note top of Ek16FormOkuyucu
   Template Method: Oku() ortak iskelet,
-  SatirlariOku() her alt sınıfta override edilir.
+  TablolariOku() her alt sınıfta override edilir.
+  Etiket → alan eşlemesi tek yerde: Ek16FormCozumleyici.
 end note
 
 note top of ComparisonService

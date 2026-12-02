@@ -7,7 +7,7 @@ Programlama Laboratuvarı III – 2026-2027 Güz dönemi projesi.
 ## Teknolojiler
 - ASP.NET Core MVC (.NET 10)
 - Entity Framework Core + SQLite
-- BCrypt (şifre hash), ClosedXML (Excel), DocumentFormat.OpenXml (Word)
+- BCrypt (şifre hash), ClosedXML (Excel), PdfPig (PDF okuma), DocumentFormat.OpenXml (finalde Ek-17 üretimi)
 
 ## Çalıştırma
 1. Projeyi Visual Studio ile aç (`StajEvrakSistemi/StajEvrakSistemi.slnx`).
@@ -21,24 +21,28 @@ Programlama Laboratuvarı III – 2026-2027 Güz dönemi projesi.
 
 ## Test verileri
 `TestVerileri/` klasöründe:
-- `OgrenciVeriSeti.xlsx` – 30 öğrencilik ana veri seti (admin paneline yüklenir)
+- `Ek16/` – **resmi Ek-16 formu** (`Ek16_Sablon.docx`) ile doldurulmuş 10 senaryo, her biri `.docx` + `.pdf`.
+  Hangi belgede hangi hatanın olduğu ve beklenen sonuçlar `TestVerileri/Ek16/README.md` içinde.
+- `OgrenciVeriSeti.xlsx` – 40 öğrencilik veri seti (admin paneline yüklenir). İlk 10 satır Ek-16 senaryolarındaki
+  öğrencilerin **doğru** bilgileri (öğrenci no 230000001–230000010); `Senaryolar` sayfası belgeleri özetler.
 - `OgrenciVeriSeti_HataliTest.xlsx` – içe aktarma kontrollerini denemek için 8 hatalı satır (`TestNotu` sütunu hatayı açıklar)
-- `OgrenciVeriSeti_Ek16.xlsx` – test PDF'lerindeki 10 öğrencinin doğru bilgileri (öğrenci no 230000001–230000010); admin taraflı veri seti karşılaştırması bununla gösterilir
-- `Ek16_Validasyon_Test_Evraklari.zip` – 10 adet doldurulmuş Ek-16 PDF'i; bazılarında bilerek hata var (örn. 8: telefon boş, 9: ad "Cem123")
-- `11_Ahmet_Yilmaz_Ek16.docx` – 1. PDF ile aynı bilgiler, Word tablosu biçiminde (DocxReader demosu; Türkçe karakterli etiketler, tablo + paragraf karışık)
+
+Belgeler `Araclar/ek16_uret/` altındaki Python betikleriyle yeniden üretilebilir.
 
 ### Sunum için demo senaryosu
-1. Admin (`admin` / `Admin123!`) → Veri seti → `OgrenciVeriSeti_Ek16.xlsx` yükle (10 eklendi).
-2. Öğrenci olarak kayıt ol; e-posta `ahmet@ogr.kou.edu.tr`. Profili 1. PDF'teki bilgilerle doldur
-   (Ahmet Yilmaz, 12345678901, T.C., 230000001, 01.01.2001, Yazılım Mühendisliği, +90 530 111 22 33, Ailesinden alıyor, önceki staj 20,
-   adres: Cumhuriyet Mah, Inonu Cad, Bina No: 1, Daire No: 1, Izmit, Kocaeli).
-3. `1_Ahmet_Yilmaz_Ek16.pdf` yükle; staj formunda teslim yılı 2025-2026, mühendis sayısı 4 (bilerek yanlış), bölüm Yazılım Mühendisliği → **Hatalı/Eksik**.
-4. Staj bilgisini düzelt, mühendis sayısı 3 → **Onaylandı**.
-5. Admin → belge detayı (veri seti farkı yok) → **Tamamla** → Tamamlananlar sekmesi.
-6. Aynı öğrenciyle `11_Ahmet_Yilmaz_Ek16.docx` yükle, mühendis sayısı 3 → **Onaylandı** (Word belgesi de okunuyor; aynı `Oku()` çağrısı, farklı sınıf).
-7. Aynı öğrenciyle `9_Cem123_Arslan_Ek16.pdf` yükle → çok sayıda uyuşmazlık; admin detayında veri setindeki "Cem Arslan" kaydıyla farklar.
-8. Güvenlik: adı `.pdf` yapılmış `.txt` dosyası reddedilir; öğrenci `/Admin/Belgeler` açınca 403 ve 5 sn sonra giriş sayfası; 5 yanlış şifrede hesap kilitlenir.
-9. Profil: telefonu `0530...` ya da TC'yi `0` ile başlayan yazınca profil kaydedilmez, sebebi yazılır.
+1. Admin (`admin` / `Admin123!`) → **Veri seti** → `OgrenciVeriSeti.xlsx` yükle (40 eklendi).
+2. Admin → **Yöneticiler** → yeni admin hesabı aç (kendi şifreni tekrar girerek). Kayıt sayfası sadece öğrenci açar.
+3. Öğrenci olarak kayıt ol; profili Excel'deki 1. satırla doldur (Ahmet Yılmaz, 15263478916, T.C., 230000001, 01.01.2001,
+   Yazılım Mühendisliği, +90 530 111 22 33, sağlık: "2- Anne-Baba üzerinden...", önceki staj 20,
+   adres: Cumhuriyet Mah., İnönü Cad., Bina No: 1, Daire No: 1, İzmit/Kocaeli).
+4. `Ek16_01_Ahmet_Yilmaz.pdf` yükle; staj formu: öğretim yılı 2026-2027 Bahar, 05.07.2027–13.08.2027, Pzt–Cum,
+   Marmara Yazılım A.Ş. bilgileri, mühendis sayısı **4** (bilerek yanlış) → **Hatalı/Eksik**.
+5. Staj bilgisini düzelt, mühendis sayısı 8 → **Onaylandı** (sistem onayı = 1. onay).
+6. Rapor sayfasında **Belgeyi değiştir**: `Ek16_01_Ahmet_Yilmaz.docx` seç, neden yaz, şifreyi gir → belge yeniden kontrol edilir.
+   Admin detayında "onaylanmışken değiştirildi" uyarısı görünür.
+7. Admin → belge detayı → **Onayla ve tamamla** (2. onay) → Tamamlananlar. Öğrenci artık dosyayı değiştiremez.
+8. Aynı öğrenciyle `Ek16_09_Cem_Arslan.pdf` yükle → uyuşmazlıklar; admin detayında veri setindeki "Cem Arslan" kaydıyla farklar.
+9. Güvenlik: adı `.pdf` yapılmış `.txt` dosyası reddedilir; öğrenci `/Admin/Belgeler` açınca 403; 5 yanlış şifrede hesap kilitlenir.
 
 ## Sayfalar
 | Rol | Sayfa | Adres |
@@ -46,9 +50,10 @@ Programlama Laboratuvarı III – 2026-2027 Güz dönemi projesi.
 | Herkes | Ana sayfa, giriş, kayıt, 403 | `/`, `/Account/Giris`, `/Account/Kayit`, `/Account/ErisimEngellendi` |
 | Öğrenci | Profil | `/Student/Profil` |
 | Öğrenci | Ek-16 yükleme (dosya + staj formu) | `/Student/EvrakYukle` |
-| Öğrenci | Belgelerim, kontrol raporu, staj bilgisi düzeltme | `/Student/Belgelerim`, `/Student/Rapor?documentId=..` |
+| Öğrenci | Belgelerim, kontrol raporu, staj bilgisi düzeltme, belgeyi değiştirme | `/Student/Belgelerim`, `/Student/Rapor?documentId=..` |
 | Admin | Belgeler (filtreli), Tamamlananlar, belge detayı | `/Admin/Belgeler`, `/Admin/Tamamlananlar`, `/Admin/BelgeDetay?documentId=..` |
 | Admin | Test veri seti yükleme | `/Admin/VeriSetiYukle` |
+| Admin | Yöneticiler (admin hesabı oluşturma) | `/Admin/Yoneticiler` |
 
 Tasarım `wwwroot/css/site.css` (Bootstrap üzerine), tarayıcı tarafı kontroller `wwwroot/js/site.js`.
 Yazı tipleri (IBM Plex) ve Bootstrap Icons `wwwroot/lib` içinde; internet olmadan da çalışır.
@@ -59,10 +64,11 @@ Yazı tipleri (IBM Plex) ve Bootstrap Icons `wwwroot/lib` içinde; internet olma
 | `Models` | Veritabanı sınıfları ve enumlar |
 | `Data` | `AppDbContext`, `DbSeeder` |
 | `Services` | İş mantığı (giriş, belge, karşılaştırma, veri seti) |
-| `Readers` | Belge okuyucular (Word, PDF, finalde OCR) |
+| `Readers` | Belge okuyucular: Word ve PDF'ten tabloları çıkarır, `Ek16FormCozumleyici` alanlara çevirir (finalde OCR) |
 | `Validators` | Alan biçim kuralları (TC / yabancı kimlik, telefon, e-posta, adres) |
 | `Dtos` | Form ve sonuç nesneleri |
 | `Controllers` / `Views` | Sayfalar |
 | `../Diyagramlar` | UML, ER, durum ve use case diyagramları |
+| `../Araclar` | Test belgelerini üreten yardımcı betikler (uygulamanın parçası değil) |
 
 Tasarım kararları ve görev dağılımı için `NOTLAR.md`.

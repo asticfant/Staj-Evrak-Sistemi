@@ -32,6 +32,23 @@
     <partial name="_DurumRozeti" model="belge.Durum" />
 </div>
 
+@if (belge.DegisiklikSayisi > 0)
+{
+    <div class="alert @(belge.OnaydanSonraDegisti ? "alert-warning" : "alert-secondary")" role="alert">
+        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>
+        Öğrenci bu belgenin dosyasını <strong>@belge.DegisiklikSayisi kez</strong> değiştirdi
+        (son: @belge.SonDegisiklikTarihi?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")).
+        @if (belge.OnaydanSonraDegisti)
+        {
+            <span>Belge daha önce <strong>onaylanmışken</strong> değiştirildi; tamamlamadan önce yeni dosyayı kontrol edin.</span>
+        }
+        @if (!string.IsNullOrWhiteSpace(belge.DegisiklikNedeni))
+        {
+            <br /><span class="small">Öğrencinin açıklaması: “@belge.DegisiklikNedeni”</span>
+        }
+    </div>
+}
+
 <div class="row g-4">
     <div class="col-lg-8">
         <div class="kagit">
@@ -58,7 +75,7 @@
                             <dt>Günler</dt><dd>@(string.Join(", ", staj.CalisilanGunler.Select(g => gunAdlari[g])))</dd>
                             <dt>İşyeri</dt><dd>@staj.IsyeriAdi</dd>
                             <dt>Mühendis</dt><dd>@staj.MuhendisSayisi kişi, @staj.MuhendisBolumu</dd>
-                            <dt>Teslim yılı</dt><dd>@staj.Ek16TeslimYili</dd>
+                            <dt>Öğretim yılı</dt><dd>@staj.Ek16TeslimYili</dd>
                         </dl>
                     }
                 </div>
@@ -148,9 +165,10 @@
             @if (belge.Durum == DocumentDurum.Onaylandi)
             {
                 <form asp-action="Tamamla" asp-route-documentId="@belge.Id" method="post" class="islem">
-                    <h3>Belgeyi tamamla</h3>
-                    <p>Sistem belgeyi onayladı. Tamamlanan belgeyi öğrenci artık değiştiremez.</p>
-                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-patch-check me-1"></i>Tamamla</button>
+                    <h3>2. onay: belgeyi tamamla</h3>
+                    <p>Sistem belgeyi otomatik doğruladı (1. onay). Belgeyi inceleyip tamamladığınızda
+                       ikinci onay verilmiş olur; öğrenci artık dosyayı değiştiremez.</p>
+                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-patch-check me-1"></i>Onayla ve tamamla</button>
                 </form>
             }
 

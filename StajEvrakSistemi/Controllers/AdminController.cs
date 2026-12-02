@@ -118,6 +118,36 @@ public class AdminController : Controller
         return View(sonuc);
     }
 
+    // ---------------- Yöneticiler (admin hesabı oluşturma) ----------------
+
+    [HttpGet]
+    public IActionResult Yoneticiler()
+    {
+        ViewBag.Adminler = _auth.Adminler();
+        return View(new AdminFormu());
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Yoneticiler(AdminFormu form)
+    {
+        if (ModelState.IsValid)
+        {
+            var sonuc = await _auth.AdminOlustur(await AktifAdmin(), form);
+            if (sonuc.Basarili)
+            {
+                TempData["Mesaj"] = sonuc.Mesaj;
+                return RedirectToAction(nameof(Yoneticiler)); // PRG: yenileyince form tekrar gönderilmesin
+            }
+            ModelState.AddModelError(string.Empty, sonuc.Mesaj);
+        }
+
+        // Hatalıysa şifre alanlarını boşalt (sayfada şifre geri yazılmasın)
+        form.Sifre = form.SifreTekrar = form.MevcutSifre = string.Empty;
+        ViewBag.Adminler = _auth.Adminler();
+        return View(form);
+    }
+
     // ---------------- Final ----------------
 
     [HttpPost]

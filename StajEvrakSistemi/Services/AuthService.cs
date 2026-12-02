@@ -48,6 +48,50 @@ public class AuthService
     }
 
     /// <summary>
+    /// Admin'in yeni bir admin hesabı açması. Admin kendi kendine kayıt olamaz (kayıt sayfası sadece öğrenci açar);
+    /// yeni hesabı ancak giriş yapmış bir admin, kendi şifresini tekrar girerek oluşturabilir.
+    /// </summary>
+    public async Task<IslemSonucu> AdminOlustur(Admin yapan, AdminFormu form)
+    {
+        // 1) İkinci doğrulama: işlemi yapan admin gerçekten oturumun sahibi mi?
+        if (!SifreDogruMu(yapan, form.MevcutSifre))
+        {
+            return IslemSonucu.Hata("Kendi şifreniz hatalı, hesap oluşturulmadı");
+        }
+
+        // 2) Şifreler aynı mı?
+        if (form.Sifre != form.SifreTekrar)
+        {
+            return IslemSonucu.Hata("Yeni hesabın şifreleri eşleşmiyor");
+        }
+
+        // 3) Kullanıcı adı veya e-posta daha önce alınmış mı? (öğrenci hesapları dahil)
+        if (KullaniciVarMi(form.KullaniciAdi, form.Email))
+        {
+            return IslemSonucu.Hata("Bu kullanıcı adı veya e-posta kullanılıyor");
+        }
+
+        _db.Admins.Add(new Admin(form.KullaniciAdi.Trim(), form.Email.Trim(), _hasher.Hashle(form.Sifre)));
+        await _db.SaveChangesAsync();
+        return IslemSonucu.Ok($"\"{form.KullaniciAdi}\" admin hesabı oluşturuldu");
+    }
+
+    /// <summary>Admin listesi (Yöneticiler sayfası).</summary>
+    public List<Admin> Adminler()
+    {
+        return _db.Admins.OrderBy(a => a.KullaniciAdi).ToList();
+    }
+
+    /// <summary>
+    /// Önemli işlemlerden önce şifrenin tekrar sorulması (ikinci doğrulama).
+    /// Oturum açık bırakılmış bir bilgisayarda başkası işlem yapamasın diye.
+    /// </summary>
+    public bool SifreDogruMu(User kullanici, string? sifre)
+    {
+        return !string.IsNullOrEmpty(sifre) && _hasher.Dogrula(sifre, kullanici.SifreHash);
+    }
+
+    /// <summary>
     /// Kullanıcı adı veya e-posta + şifre ile giriş.
     /// Her deneme loglanır; 5 hatalı denemede hesap 15 dakika kilitlenir.
     /// </summary>

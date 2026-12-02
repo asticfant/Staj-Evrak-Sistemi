@@ -1,188 +1,228 @@
-using System;
-using System.Collections.Generic;
-using StajEvrakSistemi.Models;
 using UglyToad.PdfPig;
+using UglyToad.PdfPig.Content;
+using UglyToad.PdfPig.Core;
 
 namespace StajEvrakSistemi.Readers;
 
 /// <summary>
-/// Belge okuma sözleşmesi (soyutlama + çok biçimlilik).
-/// Her okuyucu belgeyi "alan adı -> değer" sözlüğüne çevirir.
-/// Finalde OCR eklenince sadece yeni bir okuyucu sınıfı yazılır, başka kod değişmez.
+/// PDF okuyucu (PdfPig).
+/// PDF'te "tablo" kavramı yoktur: sadece çizgiler ve belirli koordinatlara yazılmış kelimeler vardır.
+/// Bu yüzden tablo şöyle geri kurulur:
+///   1) Sayfadaki yatay ve dikey çizgiler toplanır (tablo kenarlıkları).
+///   2) Art arda gelen iki yatay çizgi arası bir satır bandıdır; o bandı boydan boya kesen
+///      dikey çizgiler hücre sınırlarıdır. Dikey çizgi yoksa band tablo dışıdır (tablolar arası boşluk).
+///   3) Her kelime, orta noktası hangi hücrenin içindeyse o hücreye yazılır. Resimler (kaşe) de aynı şekilde.
+/// Çıkan yapı DocxReader'ınkiyle aynıdır, etiket eşleme Ek16FormCozumleyici'de yapılır.
 /// </summary>
-public interface IDocumentReader
+public class PdfReader : Ek16FormOkuyucu
 {
-    Dictionary<string, string> Oku(string dosyaYolu);
-}
+    private const double CizgiToleransi = 1.5; // pt – çizgi "yatay" sayılmak için en fazla eğim
+    private const double BirlestirmeToleransi = 2.0; // pt – bu kadar yakın çizgiler aynı çizgidir
+    private const double EnKisaCizgi = 4.0; // pt – daha kısa parçalar (harf süsleri vb.) yok sayılır
+    private const double KirilmaPayi = 16.0; // pt – hücre iç boşlukları (sol + sağ) için pay
 
-/// <summary>
-/// "Etiket: değer" satırlarından oluşan belgeler için ortak üst sınıf (soyutlama + kalıtım).
-/// Satırları ayrıştırma ve etiketi Ek-16 alanına eşleme burada BİR KEZ yazılır.
-/// Alt sınıflar sadece belgeden satırları nasıl çıkaracağını söyler (SatirlariOku'yu override eder).
-/// Tasarım kalıbı: Template Method – Oku() iskelet, SatirlariOku() değişen adım.
-/// </summary>
-public abstract class EtiketliOkuyucu : IDocumentReader
-{
-    // Belgedeki etiket -> Ek16Alanlari anahtarı.
-    // Etiketler karşılaştırılmadan önce EtiketiSadelestir'den geçer (Türkçe karakter / büyük-küçük harf farkı önemsiz).
-    private static readonly Dictionary<string, string> EtiketHaritasi = new()
+    private record Cizgi(double X1, double Y1, double X2, double Y2);
+
+    private record Hucre(double Sol, double Sag, double Alt, double Ust, FormHucresi Icerik)
     {
-        ["OGRENCI AD SOYAD"] = Ek16Alanlari.AdSoyad,
-        ["AD SOYAD"] = Ek16Alanlari.AdSoyad,
-        ["UYRUK"] = Ek16Alanlari.Uyruk,
-        ["KIMLIK NO"] = Ek16Alanlari.TcKimlikNo,
-        ["TC KIMLIK NO"] = Ek16Alanlari.TcKimlikNo,
-        ["OGRENCI NO"] = Ek16Alanlari.OgrenciNo,
-        ["DOGUM TARIHI"] = Ek16Alanlari.DogumTarihi,
-        ["IKAMETGAH ADRESI"] = Ek16Alanlari.Adres,
-        ["OKUDUGU BOLUM"] = Ek16Alanlari.Bolum,
-        ["TESLIM YILI"] = Ek16Alanlari.Ek16TeslimYili,
-        ["DAHA ONCE YAPILAN STAJ GUN SAYISI"] = Ek16Alanlari.OncekiStajGunSayisi,
-        ["E POSTA"] = Ek16Alanlari.Email,
-        ["TELEFON NO"] = Ek16Alanlari.Telefon,
-        ["SAGLIK YARDIMI STATUSU"] = Ek16Alanlari.SaglikYardimiStatusu,
-        ["OGRENCI ONAYI"] = Ek16Alanlari.OgrenciOnayi,
-        ["STAJ DANISMANI ONAYI"] = Ek16Alanlari.DanismanOnayi,
-        ["ISVEREN ONAYI"] = Ek16Alanlari.IsverenOnayi,
-        ["KURUMDAKI MUHENDIS SAYISI"] = Ek16Alanlari.MuhendisSayisi,
-        ["MUHENDIS MEZUNIYET BOLUMU"] = Ek16Alanlari.MuhendisBolumu,
-        ["STAJ BASLANGIC TARIHI"] = Ek16Alanlari.StajBaslangic,
-        ["STAJ BITIS TARIHI"] = Ek16Alanlari.StajBitis,
-        ["ISYERI ADI"] = Ek16Alanlari.IsyeriAdi,
-        ["ISYERI ADRESI"] = Ek16Alanlari.IsyeriAdresi,
-        ["ISYERI TELEFON"] = Ek16Alanlari.IsyeriTelefon,
-        ["ISYERI E POSTA"] = Ek16Alanlari.IsyeriEmail,
-    };
+        public bool IcindeMi(double x, double y) => x >= Sol && x <= Sag && y >= Alt && y <= Ust;
+    }
 
-    /// <summary>Belgedeki metni satır satır döndürür. Her alt sınıf kendi dosya biçimine göre yazar.</summary>
-    protected abstract IEnumerable<string> SatirlariOku(string dosyaYolu);
-
-    /// <summary>Ortak iskelet: satırları al, "Etiket: değer" olanları Ek-16 alanlarına çevir.</summary>
-    public Dictionary<string, string> Oku(string dosyaYolu)
+    protected override FormIcerigi TablolariOku(string dosyaYolu)
     {
-        var sonuc = new Dictionary<string, string>();
+        var icerik = new FormIcerigi();
 
-        foreach (var satir in SatirlariOku(dosyaYolu))
+        using var pdf = PdfDocument.Open(dosyaYolu);
+        foreach (var sayfa in pdf.GetPages())
         {
-            var ikiNokta = satir.IndexOf(':');
-            if (ikiNokta <= 0)
+            SayfayiOku(sayfa, icerik);
+        }
+
+        return icerik;
+    }
+
+    private static void SayfayiOku(Page sayfa, FormIcerigi icerik)
+    {
+        var (yataylar, dikeyler) = CizgileriTopla(sayfa);
+
+        // Yatay çizgilerin y değerleri, yukarıdan aşağıya (PDF'te y yukarı doğru artar)
+        var satirSinirlari = Kumele(yataylar.Select(c => c.Y1)).OrderByDescending(y => y).ToList();
+
+        var hucreler = new List<(Hucre Hucre, List<Word> Kelimeler)>();
+        FormTablosu? tablo = null;
+
+        for (var i = 0; i < satirSinirlari.Count - 1; i++)
+        {
+            var ust = satirSinirlari[i];
+            var alt = satirSinirlari[i + 1];
+            var orta = (ust + alt) / 2;
+
+            // Bu bandı yukarıdan aşağı kesen dikey çizgiler → hücre sınırları
+            var sutunSinirlari = Kumele(dikeyler
+                    .Where(d => Math.Min(d.Y1, d.Y2) <= orta && Math.Max(d.Y1, d.Y2) >= orta)
+                    .Select(d => d.X1))
+                .OrderBy(x => x)
+                .ToList();
+
+            if (sutunSinirlari.Count < 2)
             {
+                tablo = null; // tablo bitti (iki tablo arasındaki boşluk)
                 continue;
             }
 
-            var etiket = EtiketiSadelestir(satir[..ikiNokta]);
-            var deger = satir[(ikiNokta + 1)..].Trim();
-
-            // Aynı alan iki kez geçerse ilk dolu değer kalır
-            if (EtiketHaritasi.TryGetValue(etiket, out var anahtar)
-                && (!sonuc.TryGetValue(anahtar, out var eski) || string.IsNullOrWhiteSpace(eski)))
+            if (tablo == null)
             {
-                sonuc[anahtar] = deger;
+                tablo = new FormTablosu();
+                icerik.Tablolar.Add(tablo);
+            }
+
+            var satir = new List<FormHucresi>();
+            for (var j = 0; j < sutunSinirlari.Count - 1; j++)
+            {
+                var h = new Hucre(sutunSinirlari[j], sutunSinirlari[j + 1], alt, ust, new FormHucresi());
+                hucreler.Add((h, new List<Word>()));
+                satir.Add(h.Icerik);
+            }
+            tablo.Satirlar.Add(satir);
+        }
+
+        // Kelimeleri hücrelere dağıt
+        foreach (var kelime in sayfa.GetWords())
+        {
+            var k = kelime.BoundingBox;
+            var hedef = hucreler.FirstOrDefault(h => h.Hucre.IcindeMi(k.Centroid.X, k.Centroid.Y));
+            hedef.Kelimeler?.Add(kelime);
+        }
+
+        foreach (var (hucre, kelimeler) in hucreler)
+        {
+            hucre.Icerik.Metin = KelimeleriBirlestir(kelimeler, hucre.Sag - hucre.Sol);
+        }
+
+        // Resimleri (kaşe / imza) hücrelere işaretle
+        foreach (var resim in sayfa.GetImages())
+        {
+            var r = resim.BoundingBox;
+            var hedef = hucreler.FirstOrDefault(h => h.Hucre.IcindeMi(r.Centroid.X, r.Centroid.Y));
+            if (hedef.Hucre != null)
+            {
+                hedef.Hucre.Icerik.ResimVar = true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Sayfadaki çizim yollarından yatay ve dikey çizgileri çıkarır.
+    /// Kenarlık bazen çizgi (line), bazen ince dolu dikdörtgen olarak çizilir; ikisi de yakalanır.
+    /// </summary>
+    private static (List<Cizgi> Yataylar, List<Cizgi> Dikeyler) CizgileriTopla(Page sayfa)
+    {
+        var parcalar = new List<Cizgi>();
+
+        foreach (var yol in sayfa.Paths.Where(p => !p.IsClipping))
+        {
+            foreach (var altYol in yol)
+            {
+                PdfPoint? baslangic = null, son = null;
+                foreach (var komut in altYol.Commands)
+                {
+                    switch (komut)
+                    {
+                        case PdfSubpath.Move m:
+                            baslangic = son = m.Location;
+                            break;
+                        case PdfSubpath.Line l:
+                            parcalar.Add(new Cizgi(l.From.X, l.From.Y, l.To.X, l.To.Y));
+                            son = l.To;
+                            break;
+                        case PdfSubpath.Close when baslangic.HasValue && son.HasValue:
+                            parcalar.Add(new Cizgi(son.Value.X, son.Value.Y, baslangic.Value.X, baslangic.Value.Y));
+                            son = baslangic;
+                            break;
+                    }
+                }
+
+                // İnce dolu dikdörtgen → ortasından geçen çizgi
+                var kutu = altYol.GetBoundingRectangle();
+                if (kutu.HasValue && yol.IsFilled)
+                {
+                    var b = kutu.Value;
+                    if (b.Width <= CizgiToleransi * 2 && b.Height > EnKisaCizgi)
+                    {
+                        var x = (b.Left + b.Right) / 2;
+                        parcalar.Add(new Cizgi(x, b.Bottom, x, b.Top));
+                    }
+                    else if (b.Height <= CizgiToleransi * 2 && b.Width > EnKisaCizgi)
+                    {
+                        var y = (b.Bottom + b.Top) / 2;
+                        parcalar.Add(new Cizgi(b.Left, y, b.Right, y));
+                    }
+                }
             }
         }
 
+        var yataylar = parcalar
+            .Where(c => Math.Abs(c.Y1 - c.Y2) <= CizgiToleransi && Math.Abs(c.X1 - c.X2) >= EnKisaCizgi)
+            .ToList();
+        var dikeyler = parcalar
+            .Where(c => Math.Abs(c.X1 - c.X2) <= CizgiToleransi && Math.Abs(c.Y1 - c.Y2) >= EnKisaCizgi)
+            .ToList();
+        return (yataylar, dikeyler);
+    }
+
+    /// <summary>Birbirine çok yakın koordinatları tek değere indirir (çift çizilmiş kenarlıklar).</summary>
+    private static List<double> Kumele(IEnumerable<double> degerler)
+    {
+        var sonuc = new List<double>();
+        foreach (var d in degerler.OrderBy(v => v))
+        {
+            if (sonuc.Count == 0 || d - sonuc[^1] > BirlestirmeToleransi)
+            {
+                sonuc.Add(d);
+            }
+        }
         return sonuc;
     }
 
-    private static string EtiketiSadelestir(string etiket)
+    /// <summary>
+    /// Hücredeki kelimeleri satır satır (yukarıdan aşağı, soldan sağa) birleştirir.
+    /// Hücreye sığmayan tek bir kelime (uzun e-posta, "Karamürsel/Kocaeli") PDF'te harfin ortasından
+    /// alt satıra kırılır. Bir satırda tek kelime varsa ve bu kelime hücreyi neredeyse dolduruyorsa
+    /// alt satırla boşluksuz birleştirilir.
+    /// </summary>
+    private static string KelimeleriBirlestir(List<Word> kelimeler, double hucreGenisligi)
     {
-        var buyuk = etiket.Trim().ToUpper(new System.Globalization.CultureInfo("tr-TR"))
-            .Replace('İ', 'I').Replace('Ş', 'S').Replace('Ğ', 'G')
-            .Replace('Ü', 'U').Replace('Ö', 'O').Replace('Ç', 'C')
-            .Replace('Â', 'A').Replace('Î', 'I').Replace('Û', 'U')   // "İkametgâh"
-            .Replace('-', ' ').Replace('.', ' ');
-        return System.Text.RegularExpressions.Regex.Replace(buyuk, @"\s+", " ").Trim();
-    }
-}
-
-/// <summary>
-/// Metin tabanlı PDF'i okur (PdfPig). Test PDF'lerinde her satır "Etiket: değer" biçimindedir.
-/// Taranmış (resim) PDF'ler OCR gerektirir -> final.
-/// </summary>
-public class PdfReader : EtiketliOkuyucu
-{
-    /// <summary>Her sayfadaki kelimeleri satırlara toplar.</summary>
-    protected override IEnumerable<string> SatirlariOku(string dosyaYolu)
-    {
-        using var pdf = UglyToad.PdfPig.PdfDocument.Open(dosyaYolu);
-        foreach (var sayfa in pdf.GetPages())
+        var satirlar = new List<List<Word>>();
+        foreach (var k in kelimeler.OrderByDescending(k => k.BoundingBox.Bottom))
         {
-            foreach (var satir in Satirlar(sayfa))
+            var satir = satirlar.FirstOrDefault(s =>
+                Math.Abs(s[0].BoundingBox.Bottom - k.BoundingBox.Bottom) <= k.BoundingBox.Height / 2);
+            if (satir == null)
             {
-                yield return satir;
+                satirlar.Add(new List<Word> { k });
+            }
+            else
+            {
+                satir.Add(k);
             }
         }
-    }
 
-    /// <summary>Kelimeleri dikey konuma göre satırlara, satır içinde soldan sağa dizer.</summary>
-    private static IEnumerable<string> Satirlar(UglyToad.PdfPig.Content.Page sayfa)
-    {
-        var kelimeler = sayfa.GetWords()
-            .OrderByDescending(k => k.BoundingBox.Bottom)
-            .ThenBy(k => k.BoundingBox.Left)
-            .ToList();
-
-        var satir = new List<UglyToad.PdfPig.Content.Word>();
-        double? satirY = null;
-
-        foreach (var kelime in kelimeler)
+        var sonuc = new System.Text.StringBuilder();
+        List<Word>? onceki = null;
+        foreach (var satir in satirlar)
         {
-            // Yüksekliğin yarısından az fark varsa aynı satır sayılır
-            if (satirY.HasValue && Math.Abs(kelime.BoundingBox.Bottom - satirY.Value) > kelime.BoundingBox.Height / 2)
+            var sirali = satir.OrderBy(k => k.BoundingBox.Left).ToList();
+            if (onceki != null)
             {
-                yield return string.Join(" ", satir.OrderBy(k => k.BoundingBox.Left).Select(k => k.Text));
-                satir.Clear();
+                var kirilmis = onceki.Count == 1 && onceki[0].BoundingBox.Width >= hucreGenisligi - KirilmaPayi;
+                if (!kirilmis)
+                {
+                    sonuc.Append(' ');
+                }
             }
-
-            if (satir.Count == 0)
-            {
-                satirY = kelime.BoundingBox.Bottom;
-            }
-            satir.Add(kelime);
+            sonuc.Append(string.Join(" ", sirali.Select(k => k.Text)));
+            onceki = sirali;
         }
-
-        if (satir.Count > 0)
-        {
-            yield return string.Join(" ", satir.OrderBy(k => k.BoundingBox.Left).Select(k => k.Text));
-        }
-    }
-}
-
-/// <summary>
-/// El yazısı / taranmış belge okuyucu. (Final – planlanan)
-/// </summary>
-public class OcrReader : IDocumentReader
-{
-    public Dictionary<string, string> Oku(string dosyaYolu)
-    {
-        throw new NotSupportedException("OCR okuma final kapsamında.");
-    }
-}
-
-/// <summary>
-/// Dosya türüne göre doğru okuyucuyu seçer. Okunamayan türlerde null döner.
-/// Dönüş tipi arayüzdür; çağıran taraf hangi okuyucuyla çalıştığını bilmez (çok biçimlilik).
-/// </summary>
-public class OkuyucuSecici
-{
-    private readonly DocxReader _docx;
-    private readonly PdfReader _pdf;
-
-    public OkuyucuSecici(DocxReader docx, PdfReader pdf)
-    {
-        _docx = docx;
-        _pdf = pdf;
-    }
-
-    public IDocumentReader? Sec(DosyaTuru tur)
-    {
-        // .doc (eski Word), JPEG ve PNG vizede okunmaz; null dönünce belge
-        // "finalde otomatik okunacak" notuyla İnceleniyor'da kalır ve admin elle inceler.
-        return tur switch
-        {
-            DosyaTuru.Pdf => _pdf,
-            DosyaTuru.Docx => _docx,
-            _ => null
-        };
+        return sonuc.ToString();
     }
 }

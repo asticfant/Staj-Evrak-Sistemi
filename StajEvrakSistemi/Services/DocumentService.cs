@@ -50,45 +50,21 @@ public class DocumentService
         }
 
         // 1) Dosya kontrolleri
-        if (dosya == null || !BoyutGecerliMi(dosya))
+        var dosyaHatasi = DosyaHatasi(dosya);
+        if (dosyaHatasi != null)
         {
-            return Hata("Dosya boş ya da 10 MB'tan büyük");
-        }
-
-        if (!UzantiGecerliMi(dosya.FileName))
-        {
-            return Hata("Sadece Word (.doc, .docx), PDF, JPEG ve PNG dosyaları kabul edilir");
-        }
-
-        if (!ImzaGecerliMi(dosya))
-        {
-            return Hata("Dosyanın içeriği uzantısıyla uyuşmuyor");
+            return Hata(dosyaHatasi);
         }
 
         // 2) Dosyayı uploads klasörüne benzersiz bir adla kaydet
-        var uzanti = Path.GetExtension(dosya.FileName).ToLowerInvariant();
-        var klasor = Path.Combine(_env.ContentRootPath, "uploads");
-        Directory.CreateDirectory(klasor); // klasör yoksa oluşturur, varsa bir şey yapmaz
-
-        var tamYol = Path.Combine(klasor, $"{Guid.NewGuid()}{uzanti}");
-        using (var akis = new FileStream(tamYol, FileMode.Create))
-        {
-            await dosya.CopyToAsync(akis);
-        }
+        var (tamYol, tur) = await DosyayiKaydet(dosya);
 
         // 3) Veritabanına belge kaydı (+ staj bilgisi aynı anda)
         var belge = new Document
         {
             StudentId = student.Id,
             DosyaYolu = tamYol,
-            DosyaTuru = uzanti switch
-            {
-                ".doc" => DosyaTuru.Doc,
-                ".docx" => DosyaTuru.Docx,
-                ".pdf" => DosyaTuru.Pdf,
-                ".png" => DosyaTuru.Png,
-                _ => DosyaTuru.Jpeg // .jpg ve .jpeg
-            },
+            DosyaTuru = tur,
             StajBilgisi = staj
         };
 
@@ -158,6 +134,61 @@ public class DocumentService
         };
     }
 
+    /// <summary>
+    /// Öğrenci belgesini yeni dosyayla değiştirir (Onaylandı belge dahil, Tamamlandı hariç).
+    /// Şifre kontrolü (ikinci doğrulama) controller'da AuthService ile yapılır.
+    /// Yeni dosya baştan okunur ve karşılaştırılır; eski dosya silinir.
+    /// </summary>
+    public async Task<YuklemeSonucu> BelgeDegistir(int documentId, IFormFile dosya, string neden, Student student)
+    {
+        var belge = await _db.Documents
+            .Include(d => d.StajBilgisi)
+            .Include(d => d.Hatalar)
+            .Include(d => d.OkunanAlanlar)
+            .FirstOrDefaultAsync(d => d.Id == documentId);
+
+        if (belge == null || belge.StudentId != student.Id)
+        {
+            return Hata("Belge bulunamadı");
+        }
+
+        if (!belge.DegistirilebilirMi(student.Rol))
+        {
+            return Hata("Tamamlanmış belge değiştirilemez; değişiklik için admin ile iletişime geçin");
+        }
+
+        var dosyaHatasi = DosyaHatasi(dosya);
+        if (dosyaHatasi != null)
+        {
+            return Hata(dosyaHatasi);
+        }
+
+        var eskiYol = belge.DosyaYolu;
+        var (yeniYol, tur) = await DosyayiKaydet(dosya);
+
+        // Eski sonuçları temizle, yeni dosyayı belgeye bağla (durum: İnceleniyor)
+        _db.ValidationIssues.RemoveRange(belge.Hatalar);
+        _db.OkunanAlanlar.RemoveRange(belge.OkunanAlanlar);
+        belge.Hatalar = new List<ValidationIssue>();
+        belge.OkunanAlanlar = new List<OkunanAlan>();
+        belge.DosyaDegistir(yeniYol, tur, neden.Trim());
+        await _db.SaveChangesAsync();
+
+        if (File.Exists(eskiYol))
+        {
+            File.Delete(eskiYol);
+        }
+
+        await _isleme.Isle(belge);
+
+        return new YuklemeSonucu
+        {
+            Basarili = true,
+            Mesaj = "Belge değiştirildi ve yeniden kontrol edildi",
+            Belge = belge
+        };
+    }
+
     /// <summary>Admin onaylanmış belgeyi tamamlar.</summary>
     public async Task Tamamla(int documentId, Admin yapan)
     {
@@ -214,6 +245,51 @@ public class DocumentService
     }
 
     // ---------------- Yardımcılar ----------------
+
+    /// <summary>Boyut, uzantı ve dosya imzası kontrolleri. Sorun yoksa null döner.</summary>
+    private string? DosyaHatasi(IFormFile? dosya)
+    {
+        if (dosya == null || !BoyutGecerliMi(dosya))
+        {
+            return "Dosya boş ya da 10 MB'tan büyük";
+        }
+
+        if (!UzantiGecerliMi(dosya.FileName))
+        {
+            return "Sadece Word (.doc, .docx), PDF, JPEG ve PNG dosyaları kabul edilir";
+        }
+
+        if (!ImzaGecerliMi(dosya))
+        {
+            return "Dosyanın içeriği uzantısıyla uyuşmuyor";
+        }
+
+        return null;
+    }
+
+    /// <summary>Dosyayı uploads klasörüne benzersiz (Guid) bir adla kaydeder.</summary>
+    private async Task<(string Yol, DosyaTuru Tur)> DosyayiKaydet(IFormFile dosya)
+    {
+        var uzanti = Path.GetExtension(dosya.FileName).ToLowerInvariant();
+        var klasor = Path.Combine(_env.ContentRootPath, "uploads");
+        Directory.CreateDirectory(klasor); // klasör yoksa oluşturur, varsa bir şey yapmaz
+
+        var tamYol = Path.Combine(klasor, $"{Guid.NewGuid()}{uzanti}");
+        using (var akis = new FileStream(tamYol, FileMode.Create))
+        {
+            await dosya.CopyToAsync(akis);
+        }
+
+        var tur = uzanti switch
+        {
+            ".doc" => DosyaTuru.Doc,
+            ".docx" => DosyaTuru.Docx,
+            ".pdf" => DosyaTuru.Pdf,
+            ".png" => DosyaTuru.Png,
+            _ => DosyaTuru.Jpeg // .jpg ve .jpeg
+        };
+        return (tamYol, tur);
+    }
 
     private bool UzantiGecerliMi(string dosyaAdi)
     {

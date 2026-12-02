@@ -93,6 +93,33 @@ public class StudentController : Controller
         return RedirectToAction(nameof(Rapor), new { documentId });
     }
 
+    /// <summary>
+    /// Öğrenci belgesinin dosyasını değiştirir (Onaylandı dahil, Tamamlandı hariç).
+    /// İkinci doğrulama: işlemden önce şifre tekrar sorulur.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BelgeDegistir(BelgeDegistirFormu form, IFormFile dosya)
+    {
+        var ogrenci = await AktifOgrenci();
+
+        if (!ModelState.IsValid)
+        {
+            TempData["Mesaj"] = ModelState.Values.SelectMany(v => v.Errors).First().ErrorMessage;
+            return RedirectToAction(nameof(Rapor), new { documentId = form.DocumentId });
+        }
+
+        if (!_auth.SifreDogruMu(ogrenci, form.Sifre))
+        {
+            TempData["Mesaj"] = "Şifre hatalı, belge değiştirilmedi";
+            return RedirectToAction(nameof(Rapor), new { documentId = form.DocumentId });
+        }
+
+        var sonuc = await _belgeler.BelgeDegistir(form.DocumentId, dosya, form.Neden, ogrenci);
+        TempData["Mesaj"] = sonuc.Mesaj;
+        return RedirectToAction(nameof(Rapor), new { documentId = form.DocumentId });
+    }
+
     // ---------------- Belgeler ve rapor ----------------
 
     [HttpGet]
