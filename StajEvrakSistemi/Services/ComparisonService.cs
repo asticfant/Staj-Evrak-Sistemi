@@ -134,7 +134,9 @@ public class ComparisonService
             // Taranmış belgede (OCR) serbest metin alanlarındaki 1-2 harflik farklar okuma hatası olabilir:
             // belge reddedilmez, admin görsün diye uyarı yazılır. Kimlik no, tarih, sayı gibi alanlarda tolerans yok.
             var fark = Levenshtein(n1, n2);
-            if (ocr && OcrToleransliAlanlar.Contains(alan.AlanAdi) && fark <= Math.Max(2, n1.Length / 8))
+            // Rakamlar (bina/daire no, adresteki sayılar) aynı olmalı: "No: 1" ile "No: 6" OCR hatası sayılmaz.
+            var rakamlarAyni = new string(n1.Where(char.IsDigit).ToArray()) == new string(n2.Where(char.IsDigit).ToArray());
+            if (ocr && rakamlarAyni && OcrToleransliAlanlar.Contains(alan.AlanAdi) && fark <= Math.Max(2, n1.Length / 8))
             {
                 hatalar.Add(new ValidationIssue
                 {
