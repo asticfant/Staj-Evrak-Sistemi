@@ -1,5 +1,5 @@
 @startuml sinif-2-dogrulama
-title Sınıf Diyagramı 2 – Belge İşleme, Okuma, Karşılaştırma ve (Final) Doğrulama
+title Sınıf Diyagramı 2 – Belge İşleme, Okuma (Word, PDF, OCR), Karşılaştırma ve Bölüm 6 Kuralları
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
 
@@ -62,7 +62,28 @@ package "Readers" {
     - ImzaKaseOku(tablo, sonuc)
     - OnaylariOku(tablo, sonuc)
   }
-  class OcrReader <<planlanan>>
+  class TabloKurucu <<static>> {
+    + {static} Kur(cizgiler, icerik, olcu) : List<HucreAlani>
+    + {static} KelimeleriYerlestir(hucreler, kelimeler, olcu)
+  }
+  class OcrReader {
+    # TablolariOku(dosyaYolu : string) : FormIcerigi
+    + GoruntudenOku(goruntu : byte[]) : FormIcerigi
+    + {static} EgiklikDuzelt(sayfa) : OcrSayfasi
+    + {static} CizgileriBul(sayfa, pikselPerPunto) : List<Cizgi>
+    - KelimeDisiMurekkepVar(hucre, sayfa) : bool
+    - OnayKutulariniOku(hucre, sayfa)
+  }
+  interface IOcrMotoru {
+    + Hazirla(goruntu : byte[]) : OcrSayfasi
+    + KelimeleriBul(genislik, yukseklik, gri : byte[]) : List<OcrKelime>
+  }
+  class TesseractOcrMotoru {
+    tessdata/tur.traineddata
+  }
+  class OcrMetinDuzeltici <<static>> {
+    + {static} Duzelt(metin : string) : string
+  }
   class Ek16Alanlari <<static>> {
     + Öğrenci: TcKimlikNo, Uyruk, AdSoyad, OgrenciNo, ...
     + Staj yeri: IsyeriAdi, StajBaslangic, StajGunSayisi, ...
@@ -74,7 +95,7 @@ package "Readers" {
   }
 }
 
-package "Validators (alan kuralları vizede, belge kuralları final – Bölüm 6)" {
+package "Validators (alan biçim kuralları)" {
   interface IFieldValidator {
     + Validate(deger : string) : string?
   }
@@ -83,19 +104,35 @@ package "Validators (alan kuralları vizede, belge kuralları final – Bölüm 
   class TelefonValidator
   class EmailValidator
   class AdresValidator
-  class ZorunluAlanValidator <<planlanan>>
-  class GoogleFormUrlValidator <<planlanan>>
   class KimlikValidatorSecici <<static>> {
     + {static} Sec(uyruk : string) : IFieldValidator
   }
 
-  interface IBelgeKurali <<planlanan>> {
-    + Kontrol(staj : StajBilgisi, student : Student) : List<ValidationIssue>
+}
+
+package "Services – Bölüm 6 kuralları" {
+  interface IBelgeKurali {
+    + Ad : string
+    + Denetle(b : KuralBaglami) : IEnumerable<ValidationIssue>
   }
-  class TeslimTarihiKurali <<planlanan>>
-  class StajGunuKurali <<planlanan>>
-  class OgretimYiliKurali <<planlanan>>
-  class MuhendisSayisiKurali <<planlanan>>
+  abstract class BelgeKurali
+  class ZorunluAlanKurali
+  class IletisimKurali <<6.1>>
+  class KimlikKurali <<6.2>> {
+    + {static} TcAlgoritmasiGecerli(tc : string) : bool
+  }
+  class TarihKurali <<6.3>>
+  class OnayKurali <<6.4>>
+  class MuhendisKurali <<6.5>>
+  class KuralDenetimi {
+    + Denetle(alanlar, ogrenci, staj, teslim) : List<ValidationIssue>
+    + {static} Birlestir(karsilastirma, kural, ocr, uyusan) : List<ValidationIssue>
+  }
+  class ResmiTatilTakvimi {
+    + TatilMi(gun : DateOnly) : bool
+    + IsGunuSay(bas, bit, gunler, out dusulen) : int
+  }
+  class KuralBaglami
 }
 
 IDocumentReader <|.. Ek16FormOkuyucu
@@ -107,7 +144,13 @@ PdfReader ..> FormIcerigi : üretir
 FormIcerigi *-- FormTablosu
 FormTablosu *-- FormHucresi
 Ek16FormCozumleyici ..> FormIcerigi
-IDocumentReader <|.. OcrReader
+Ek16FormOkuyucu <|-- OcrReader
+OcrReader ..> IOcrMotoru
+IOcrMotoru <|.. TesseractOcrMotoru
+OcrReader ..> TabloKurucu
+OcrReader ..> OcrMetinDuzeltici
+PdfReader ..> TabloKurucu
+PdfReader ..> OcrReader : taranmış PDF
 OkuyucuSecici ..> IDocumentReader
 
 IFieldValidator <|.. TcKimlikValidator
@@ -115,23 +158,27 @@ IFieldValidator <|.. YabanciKimlikValidator
 IFieldValidator <|.. TelefonValidator
 IFieldValidator <|.. EmailValidator
 IFieldValidator <|.. AdresValidator
-IFieldValidator <|.. ZorunluAlanValidator
-IFieldValidator <|.. GoogleFormUrlValidator
 KimlikValidatorSecici ..> IFieldValidator
 
-IBelgeKurali <|.. TeslimTarihiKurali
-IBelgeKurali <|.. StajGunuKurali
-IBelgeKurali <|.. OgretimYiliKurali
-IBelgeKurali <|.. MuhendisSayisiKurali
+IBelgeKurali <|.. BelgeKurali
+BelgeKurali <|-- ZorunluAlanKurali
+BelgeKurali <|-- IletisimKurali
+BelgeKurali <|-- KimlikKurali
+BelgeKurali <|-- TarihKurali
+BelgeKurali <|-- OnayKurali
+BelgeKurali <|-- MuhendisKurali
+KuralDenetimi o-- IBelgeKurali
+KuralDenetimi ..> ResmiTatilTakvimi
+KuralDenetimi ..> KuralBaglami
+IletisimKurali ..> IFieldValidator
+KimlikKurali ..> KimlikValidatorSecici
 
 BelgeIslemeService ..> Document
 BelgeIslemeService ..> OkuyucuSecici
 BelgeIslemeService ..> ComparisonService
 BelgeIslemeService ..> OkunanAlan
 BelgeIslemeService ..> ValidationIssue
-BelgeIslemeService ..> IFieldValidator : final
-BelgeIslemeService ..> KimlikValidatorSecici : final
-BelgeIslemeService ..> IBelgeKurali : final
+BelgeIslemeService ..> KuralDenetimi
 
 ComparisonService ..> Student
 ComparisonService ..> StajBilgisi
@@ -144,7 +191,7 @@ note bottom of PdfReader
   PDF'te tablo yok: yatay/dikey çizgilerden hücreler kurulur,
   kelimeler orta noktalarına göre hücrelere dağıtılır (PdfPig).
   .docx bir ZIP'tir: word/document.xml'deki w:tbl okunur.
-  Taranmış PDF / JPEG / PNG / .doc → OcrReader (final).
+  Taranmış PDF / JPEG / PNG → OcrReader (çizgiler piksellerden bulunur).
 end note
 
 note top of Ek16FormOkuyucu

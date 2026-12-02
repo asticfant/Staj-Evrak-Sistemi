@@ -15,18 +15,33 @@ Belgelerdeki hatalar bilerek konmuştur; hangi alanın bozulduğu aşağıdaki t
 | ONAYLAR | öğrenci onayı, staj danışmanı onayı (ikisi de **boş** olmalı) |
 
 ## Senaryolar
-| Belge | Öğrenci no | Belgede ne var | Şu anki sonuç (form karşılaştırması) | Final kurallarıyla (Bölüm 6) |
+| Belge | Öğrenci no | Belgede ne var | Beklenen sonuç | Sistemin bulduğu |
 |---|---|---|---|---|
-| `Ek16_01_Ahmet_Yilmaz` | 230000001 | Tam ve doğru belge. Tüm alanlar dolu, kurallara uygun; Onaylandı olmalı. | Onaylandı | Onaylandı |
-| `Ek16_02_Fatma_Demir` | 230000002 | Doğru belge; kurumda 3 mühendis var (6.5: 5'in altında, mühendisin bölümü sorulmalı). Faks dolu. | Onaylandı | Onaylandı + uyarı: mühendisin bölümü sorulur (6.5) |
-| `Ek16_03_Mehmet_Sahin` | 230000003 | Öğrenci telefonu +90 biçiminde değil (6.1). | Onaylandı | Hatalı: telefon biçimi (6.1) |
-| `Ek16_04_Ayse_Ozturk` | 230000004 | Yabancı uyruklu öğrenci, 99 ile başlayan kimlik numarası; doğru belge. | Onaylandı | Onaylandı |
-| `Ek16_05_Mustafa_Kaya` | 230000005 | Adreste cadde ve daire no eksik; e-posta biçimi geçersiz (6.1). | Hatalı/Eksik (e-posta, adres) | Hatalı: adres sırası, e-posta biçimi (6.1) |
-| `Ek16_06_Mevlut_Alp_Kilinc` | 230000006 | Öğrenci onayı ve staj danışmanı onayı dolu; ikisi de boş olmalı (6.4). | Onaylandı | Hatalı: onay alanları dolu (6.4) |
-| `Ek16_07_Ayca_Celik` | 230000007 | Kimlik numarası 0 ile başlıyor ve algoritmaya uymuyor (6.2); veri setiyle de uyuşmaz. | Hatalı/Eksik (kimlik no) | Hatalı: kimlik 0 ile başlıyor (6.2) |
-| `Ek16_08_Burak_Yildiz` | 230000008 | Öğrenci telefonu yok (e-posta + telefon zorunlu) ve işveren imza/kaşe alanı boş (6.4). | Hatalı/Eksik (telefon boş) | Hatalı: telefon yok (6.1), imza/kaşe boş (6.4) |
-| `Ek16_09_Cem_Arslan` | 230000009 | Doğum tarihi veri setiyle uyuşmuyor; öğretim yılı ardışık değil; staj gün sayısı tarihlerle uyuşmuyor (6.3). | Hatalı/Eksik (doğum tarihi, öğretim yılı) | Hatalı: öğretim yılı ardışık değil, gün sayısı 25 ≠ 29 (6.3) |
-| `Ek16_10_Zeynep_Dogan` | 230000010 | Yabancı kimlik no 99 ile başlamıyor (6.2); kurumda mühendis yok, en az 1 olmalı (6.5). | Hatalı/Eksik (kimlik no) | Hatalı: yabancı kimlik 99 ile başlamıyor (6.2), mühendis 0 (6.5) |
+| `Ek16_01_Ahmet_Yilmaz` | 230000001 | Tam ve doğru belge. Tüm alanlar dolu, kurallara uygun; Onaylandı olmalı. | Onaylandı | — |
+| `Ek16_02_Fatma_Demir` | 230000002 | Doğru belge; kurumda 3 mühendis var (6.5: 5'in altında, mühendisin bölümü sorulmalı). Faks dolu. | Onaylandı | Uyarı: kurumda 3 mühendis var, mühendisin bölümü gösterilir (6.5) |
+| `Ek16_03_Mehmet_Sahin` | 230000003 | Öğrenci telefonu +90 biçiminde değil (6.1). | Hatalı / Eksik | Telefon +90 biçiminde değil (6.1) |
+| `Ek16_04_Ayse_Ozturk` | 230000004 | Yabancı uyruklu öğrenci, 99 ile başlayan kimlik numarası; doğru belge. | Onaylandı | — |
+| `Ek16_05_Mustafa_Kaya` | 230000005 | Adreste cadde ve daire no eksik; e-posta biçimi geçersiz (6.1). | Hatalı / Eksik | Adres ve e-posta girilenle uyuşmuyor; adres sırası ve e-posta biçimi hatalı (6.1) |
+| `Ek16_06_Mevlut_Alp_Kilinc` | 230000006 | Öğrenci onayı ve staj danışmanı onayı dolu; ikisi de boş olmalı (6.4). | Hatalı / Eksik | Öğrenci ve danışman onayı dolu (6.4) |
+| `Ek16_07_Ayca_Celik` | 230000007 | Kimlik numarası 0 ile başlıyor ve algoritmaya uymuyor (6.2); veri setiyle de uyuşmaz. | Hatalı / Eksik | Kimlik no uyuşmuyor ve 0 ile başlıyor (6.2) |
+| `Ek16_08_Burak_Yildiz` | 230000008 | Öğrenci telefonu yok (e-posta + telefon zorunlu) ve işveren imza/kaşe alanı boş (6.4). | Hatalı / Eksik | Telefon boş (6.1), işveren kaşe/imza yok (6.4) |
+| `Ek16_09_Cem_Arslan` | 230000009 | Doğum tarihi veri setiyle uyuşmuyor; öğretim yılı ardışık değil; staj gün sayısı tarihlerle uyuşmuyor (6.3). | Hatalı / Eksik | Doğum tarihi uyuşmuyor; öğretim yılı ardışık değil; staj günü 25 ≠ 29 (6.3) |
+| `Ek16_10_Zeynep_Dogan` | 230000010 | Yabancı kimlik no 99 ile başlamıyor (6.2); kurumda mühendis yok, en az 1 olmalı (6.5). | Hatalı / Eksik | Yabancı kimlik no 99 ile başlamıyor (6.2); mühendis sayısı 0 (6.5) |
+
+Sonuçlar hem `.docx` hem `.pdf` için aynıdır (karşılaştırma + Bölüm 6 kuralları). Staj günü hesabında
+15 Temmuz 2027 (resmi tatil) düşülür: 05.07–13.08.2027 arası hafta içi 30 gün − 1 = **29**.
+
+## Taranmış belgeler (OCR)
+`Taranmis/` klasöründe aynı senaryoların taranmış hâli var (200 dpi, hafif eğik):
+
+| Dosya | Beklenen |
+|---|---|
+| `Ek16_01_Ahmet_Yilmaz_tarama.jpg` | Onaylandı (OCR'ın küçük okuma farkları "Uyarı" olarak görünür) |
+| `Ek16_06_Mevlut_Alp_Kilinc_tarama.jpg` / `.pdf` | Hatalı / Eksik: onay alanları dolu. PDF'in içinde metin yok, sayfa resmi OCR ile okunur |
+| `Ek16_08_Burak_Yildiz_tarama.jpg` | Hatalı / Eksik: telefon boş, kaşe/imza yok (kaşe mürekkep olarak aranır) |
+
+OCR ile okunan belgede admin detayında "Belge taranmış; OCR ile okundu" yazar. Ad, adres, e-posta gibi serbest metin
+alanlarında 1-2 harflik farklar belgeyi reddetmez, uyarı olarak gösterilir; kimlik no, tarih ve sayılarda tolerans yoktur.
 
 ## Elle test etme
 1. Admin → **Veri seti** → `TestVerileri/OgrenciVeriSeti.xlsx` yükle (40 kayıt).

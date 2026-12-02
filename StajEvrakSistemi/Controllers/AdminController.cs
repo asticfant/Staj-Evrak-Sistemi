@@ -14,13 +14,16 @@ public class AdminController : Controller
     private readonly BelgeSorguService _sorgu;
     private readonly DocumentService _belgeler;
     private readonly DatasetImportService _veriSeti;
+    private readonly Ek17Generator _ek17;
 
-    public AdminController(AuthService auth, BelgeSorguService sorgu, DocumentService belgeler, DatasetImportService veriSeti)
+    public AdminController(AuthService auth, BelgeSorguService sorgu, DocumentService belgeler,
+        DatasetImportService veriSeti, Ek17Generator ek17)
     {
         _auth = auth;
         _sorgu = sorgu;
         _belgeler = belgeler;
         _veriSeti = veriSeti;
+        _ek17 = ek17;
     }
 
     // ---------------- Listeleme ----------------
@@ -31,6 +34,23 @@ public class AdminController : Controller
         var belgeler = await _sorgu.Listele(filtre);
         ViewData["Filtre"] = filtre;
         return View(belgeler);
+    }
+
+    /// <summary>Filtreye uyan belgeleri Excel'de açılabilen CSV olarak indirir.</summary>
+    [HttpGet]
+    public async Task<IActionResult> BelgelerCsv([FromQuery] BelgeFiltresi filtre)
+    {
+        var belgeler = await _sorgu.Listele(filtre);
+        var csv = RaporCsv.Olustur(belgeler);
+        return File(csv, "text/csv; charset=utf-8", $"belgeler_{DateTime.Now:yyyyMMdd_HHmm}.csv");
+    }
+
+    /// <summary>Raporlar: durum, bölüm, sık hata, dosya türü, Google Form özeti (aynı filtrelerle).</summary>
+    [HttpGet]
+    public async Task<IActionResult> Raporlar([FromQuery] BelgeFiltresi filtre)
+    {
+        ViewData["Filtre"] = filtre;
+        return View(await _sorgu.RaporHazirla(filtre));
     }
 
     [HttpGet]
@@ -60,8 +80,7 @@ public class AdminController : Controller
         var admin = await AktifAdmin();
         try
         {
-            await _belgeler.Tamamla(documentId, admin);
-            TempData["Mesaj"] = "Belge tamamlandı.";
+            TempData["Mesaj"] = await _belgeler.Tamamla(documentId, admin);
         }
         catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
         {
@@ -150,14 +169,58 @@ public class AdminController : Controller
 
     // ---------------- Final ----------------
 
+    /// <summary>Tamamlanmış belgenin Ek-17 (Staj Sicil Fişi) dosyasını indirir.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Ek17(int documentId)
+    {
+        var detay = await _sorgu.DetayGetir(documentId);
+        if (detay is null)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            var dosya = _ek17.Olustur(detay.Belge);
+            return File(dosya, DocxMime, Ek17Generator.DosyaAdi(detay.Belge));
+        }
+        catch (InvalidOperationException ex)
+        {
+            TempData["Mesaj"] = ex.Message;
+            return RedirectToAction(nameof(BelgeDetay), new { documentId });
+        }
+    }
+
+    /// <summary>Bütün tamamlanmış belgelerin Ek-17'leri tek ZIP dosyasında.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Ek17Toplu()
+    {
+        var belgeler = await _sorgu.TamamlananlariAlanlariylaGetir();
+        if (belgeler.Count == 0)
+        {
+            TempData["Mesaj"] = "Tamamlanmış belge yok.";
+            return RedirectToAction(nameof(Tamamlananlar));
+        }
+        return File(_ek17.TopluOlustur(belgeler), "application/zip", $"Ek17_{DateTime.Now:yyyyMMdd}.zip");
+    }
+
+    /// <summary>Tamamlanmış belgenin bilgilerini öğrencinin Google Form'una yeniden gönderir.</summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public IActionResult Ek17Olustur(int documentId)
+    public async Task<IActionResult> GoogleFormGonder(int documentId)
     {
-        // Final kapsamı (Gereksinim 4.7): Ek17Generator.Olustur(document)
-        TempData["Mesaj"] = "Ek-17 üretimi final aşamasında eklenecek.";
+        try
+        {
+            TempData["Mesaj"] = await _belgeler.GoogleFormaGonder(documentId);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
+        {
+            TempData["Mesaj"] = ex.Message;
+        }
         return RedirectToAction(nameof(BelgeDetay), new { documentId });
     }
+
+    private const string DocxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
     // ---------------- Yardımcılar ----------------
 

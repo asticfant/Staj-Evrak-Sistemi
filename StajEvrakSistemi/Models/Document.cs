@@ -22,6 +22,18 @@ public class Document
     /// <summary>Belge bir kez Onaylandı olduktan sonra değiştirildiyse admin bunu ayrıca görür.</summary>
     public bool OnaydanSonraDegisti { get; private set; }
 
+    // Gereksinim 4.6: Tamamlandı olunca bilgiler öğrencinin Google Form'una gönderilir
+    public bool GoogleFormGonderildi { get; private set; }
+    public string? GoogleFormDurumu { get; private set; }
+    public DateTime? GoogleFormTarihi { get; private set; }
+
+    public void GoogleFormSonucuKaydet(bool basarili, string mesaj)
+    {
+        GoogleFormGonderildi = basarili;
+        GoogleFormDurumu = mesaj;
+        GoogleFormTarihi = DateTime.UtcNow;
+    }
+
     public StajBilgisi? StajBilgisi { get; set; }
     public List<OkunanAlan> OkunanAlanlar { get; set; } = new();
     public List<ValidationIssue> Hatalar { get; set; } = new();

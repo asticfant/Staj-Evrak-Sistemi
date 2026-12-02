@@ -36,19 +36,24 @@ endif
 
 |Sunucu (BelgeIslemeService)|
 :IncelemeyeAl() → durum İnceleniyor;
-if (Dosya türü için okuyucu var mı?\n(vizede PDF ve DOCX)) then (hayır)
-  :"Finalde otomatik okunacak" notu;
+if (Dosya türü için okuyucu var mı?\n(DOCX, PDF, JPEG, PNG)) then (hayır, .doc)
   :Belge İnceleniyor'da kalır,\nadmin elle inceler;
   stop
 endif
-:PdfReader / DocxReader: formdaki tablolar çıkarılır;\nEk16FormCozumleyici etiketleri bölüme göre\nEk-16 alanlarına çevirir (34 alan);
+if (Taranmış mı? (JPEG/PNG ya da\nmetinsiz PDF)) then (evet)
+  :OcrReader: gri görüntü → eğiklik düzeltme →\npikselden tablo çizgileri → çizgiler silinip\nTesseract OCR → kutucuk ve kaşe mürekkebi;
+else (hayır)
+  :PdfReader / DocxReader:\nformdaki tablolar çıkarılır;
+endif
+:Ek16FormCozumleyici etiketleri bölüme göre\nEk-16 alanlarına çevirir (34 alan);
 if (Okunabilir alan bulundu mu?) then (hayır)
-  :"Okunabilir metin bulunamadı"\n(taranmış belge) → İnceleniyor;
+  :"Belgede Ek-16 alanı bulunamadı" → İnceleniyor;
   stop
 endif
 :Okunan alanlar kaydedilir;
-:ComparisonService.FormIleKarsilastir:\nher alan profil / staj formuyla karşılaştırılır\n(Türkçe harf, boşluk, tarih ve telefon biçimi sadeleştirilir);
-if (Uyuşmazlık ya da belgede boş alan var mı?) then (evet)
+:ComparisonService.FormIleKarsilastir:\nher alan profil / staj formuyla karşılaştırılır\n(OCR'da serbest metinde 1-2 harf fark → uyarı);
+:KuralDenetimi (Bölüm 6): boş alan, adres/telefon/e-posta,\nkimlik no, öğretim yılı, 30 gün, staj günü (resmi tatiller),\nonay/imza/kaşe, mühendis sayısı;
+if (Uyuşmazlık, boş alan ya da kural ihlali var mı?) then (evet)
   :HataliOlarakIsaretle() → Hatalı/Eksik;
 else (hayır)
   :Onayla() → Onaylandı;

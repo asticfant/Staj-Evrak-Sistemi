@@ -70,6 +70,13 @@ public static class Ek16FormCozumleyici
         Ek16Alanlari.OgrenciNo, Ek16Alanlari.DogumTarihi, Ek16Alanlari.StajBaslangic, Ek16Alanlari.StajBitis
     };
 
+    // Sayı alanları: OCR'da kenarlık kırıntısı (")", "|") yapışabilir; ilk rakam grubu alınır.
+    private static readonly HashSet<string> SayiAlanlari = new()
+    {
+        Ek16Alanlari.OncekiStajGunSayisi, Ek16Alanlari.StajGunSayisi,
+        Ek16Alanlari.MuhendisSayisi, Ek16Alanlari.CalisanSayisi
+    };
+
     public static Dictionary<string, string> Coz(FormIcerigi icerik)
     {
         var sonuc = new Dictionary<string, string>();
@@ -79,13 +86,13 @@ public static class Ek16FormCozumleyici
             switch (BolumBul(tablo))
             {
                 case Bolum.Ogrenci:
-                    EtiketliTabloyuOku(tablo, OgrenciEtiketleri, sonuc);
+                    EtiketliTabloyuOku(tablo, OgrenciEtiketleri, sonuc, icerik.OcrIle);
                     break;
                 case Bolum.Isyeri:
-                    EtiketliTabloyuOku(tablo, IsyeriEtiketleri, sonuc);
+                    EtiketliTabloyuOku(tablo, IsyeriEtiketleri, sonuc, icerik.OcrIle);
                     break;
                 case Bolum.Isveren:
-                    EtiketliTabloyuOku(tablo, IsverenEtiketleri, sonuc);
+                    EtiketliTabloyuOku(tablo, IsverenEtiketleri, sonuc, icerik.OcrIle);
                     ImzaKaseOku(tablo, sonuc);
                     break;
                 case Bolum.Onay:
@@ -94,6 +101,10 @@ public static class Ek16FormCozumleyici
             }
         }
 
+        if (sonuc.Count > 0)
+        {
+            sonuc[Ek16Alanlari.OkumaYontemi] = icerik.OcrIle ? "OCR" : "Metin";
+        }
         return sonuc;
     }
 
@@ -110,25 +121,25 @@ public static class Ek16FormCozumleyici
     }
 
     /// <summary>"etiket | değer" çiftlerini okur. Etiketin sağındaki hücre değerdir.</summary>
-    private static void EtiketliTabloyuOku(FormTablosu tablo, (string Etiket, string Alan)[] etiketler, Dictionary<string, string> sonuc)
+    private static void EtiketliTabloyuOku(FormTablosu tablo, (string Etiket, string Alan)[] etiketler, Dictionary<string, string> sonuc, bool ocr)
     {
         foreach (var satir in tablo.Satirlar)
         {
             for (var i = 0; i < satir.Count - 1; i++)
             {
-                var alan = EtiketiEsle(Sadelestir(satir[i].Metin), etiketler);
+                var alan = EtiketiEsle(Sadelestir(satir[i].Metin), etiketler, ocr);
                 if (alan == null)
                 {
                     continue;
                 }
 
-                DegeriYaz(alan, satir[i + 1], sonuc);
+                DegeriYaz(alan, satir[i + 1], sonuc, ocr);
                 i++; // değer hücresini atla
             }
         }
     }
 
-    private static string? EtiketiEsle(string sade, (string Etiket, string Alan)[] etiketler)
+    private static string? EtiketiEsle(string sade, (string Etiket, string Alan)[] etiketler, bool ocr)
     {
         foreach (var (etiket, alan) in etiketler)
         {
@@ -138,10 +149,53 @@ public static class Ek16FormCozumleyici
                 return alan;
             }
         }
-        return null;
+
+        if (!ocr)
+        {
+            return null;
+        }
+
+        // Taranmış belgede etiketin bir iki harfi okunmamış olabilir ("UHENDIS SAYISI").
+        // Kısa etiketlerde ("ADI") yanlış eşleşme riski yüksek olduğu için sadece 6+ harflilerde.
+        string? enIyi = null;
+        var enAz = int.MaxValue;
+        foreach (var (etiket, alan) in etiketler.Where(e => e.Etiket.Length >= 6))
+        {
+            var izin = etiket.Length >= 14 ? 2 : 1;
+            for (var uzunluk = etiket.Length - izin; uzunluk <= etiket.Length + izin; uzunluk++)
+            {
+                if (uzunluk <= 0 || uzunluk > sade.Length) continue;
+                var bas = sade[..uzunluk];
+                if (uzunluk < sade.Length && sade[uzunluk] != ' ') continue; // kelime ortasında kesme
+                var fark = Mesafe(bas, etiket);
+                if (fark <= izin && fark < enAz)
+                {
+                    enAz = fark;
+                    enIyi = alan;
+                }
+            }
+        }
+        return enIyi;
     }
 
-    private static void DegeriYaz(string alan, FormHucresi hucre, Dictionary<string, string> sonuc)
+    /// <summary>Düzenleme mesafesi (harf ekleme / silme / değiştirme sayısı).</summary>
+    private static int Mesafe(string a, string b)
+    {
+        var onceki = Enumerable.Range(0, b.Length + 1).ToArray();
+        for (var i = 1; i <= a.Length; i++)
+        {
+            var simdiki = new int[b.Length + 1];
+            simdiki[0] = i;
+            for (var j = 1; j <= b.Length; j++)
+            {
+                simdiki[j] = Math.Min(Math.Min(simdiki[j - 1] + 1, onceki[j] + 1), onceki[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+            }
+            onceki = simdiki;
+        }
+        return onceki[b.Length];
+    }
+
+    private static void DegeriYaz(string alan, FormHucresi hucre, Dictionary<string, string> sonuc, bool ocr)
     {
         var deger = TekSatir(hucre.Metin);
 
@@ -150,6 +204,25 @@ public static class Ek16FormCozumleyici
             case TcVeUyruk:
                 // "12345678950 / T.C."
                 var (tc, uyruk) = IkiyeBol(deger);
+                if (!deger.Contains('/'))
+                {
+                    // "/" okunamadıysa: baştaki rakamlar kimlik no, kalanı uyruk
+                    var m = Regex.Match(deger, @"^\s*(?<no>\d[\d\s]*\d)\s*(?<uyruk>.*)$");
+                    if (m.Success)
+                    {
+                        tc = m.Groups["no"].Value;
+                        uyruk = m.Groups["uyruk"].Value.Trim();
+                    }
+                }
+                if (ocr)
+                {
+                    // Taramada "T.C." çoğu zaman "TE," / "T.C" / "dT.C." gibi okunur
+                    uyruk = Regex.Replace(uyruk, @"^[^\p{L}]+|[^\p{L}.]+$", "");
+                    if (Regex.IsMatch(uyruk, @"^[a-z]?\W*T\W{0,2}[CEÇ]\W*$", RegexOptions.IgnoreCase))
+                    {
+                        uyruk = "T.C.";
+                    }
+                }
                 sonuc[Ek16Alanlari.TcKimlikNo] = Regex.Replace(tc, @"\s+", "");
                 sonuc[Ek16Alanlari.Uyruk] = uyruk;
                 break;
@@ -159,6 +232,21 @@ public static class Ek16FormCozumleyici
                 var parcalar = deger.Split('/', StringSplitOptions.TrimEntries);
                 var eposta = parcalar.FirstOrDefault(p => p.Contains('@')) ?? parcalar[0];
                 var telefon = string.Join(" ", parcalar.Where(p => p != eposta && p.Length > 0));
+
+                // Taramada "/" kaybolabilir: "ad@ogr.kou.edu.tr*905301112233" → sondaki telefonu ayır
+                if (telefon.Length == 0)
+                {
+                    var sonTel = Regex.Match(eposta, @"^(?<e>.*?[A-Za-z])\s*(?<t>[+*#(4]?\s?90[\d\s]{10,14}|0\s?5[\d\s]{9,13})$");
+                    if (sonTel.Success)
+                    {
+                        eposta = sonTel.Groups["e"].Value;
+                        telefon = sonTel.Groups["t"].Value.Trim();
+                    }
+                }
+                if (ocr)
+                {
+                    telefon = OcrMetinDuzeltici.Duzelt(telefon);
+                }
                 sonuc[Ek16Alanlari.Email] = Regex.Replace(eposta, @"\s+", "");
                 sonuc[Ek16Alanlari.Telefon] = telefon;
                 break;
@@ -168,6 +256,11 @@ public static class Ek16FormCozumleyici
                 break;
 
             default:
+                if (SayiAlanlari.Contains(alan))
+                {
+                    var sayi = Regex.Match(deger, @"\d+");
+                    deger = sayi.Success ? sayi.Value : deger;
+                }
                 sonuc[alan] = BosluksuzAlanlar.Contains(alan) ? Regex.Replace(deger, @"\s+", "") : deger;
                 break;
         }
@@ -193,8 +286,8 @@ public static class Ek16FormCozumleyici
         foreach (var hucre in tablo.Satirlar.SelectMany(s => s.Skip(2)))
         {
             resimVar |= hucre.ResimVar;
-            var kalan = Regex.Replace(hucre.Metin, @"İmza\s*/\s*Kaşe", "", RegexOptions.IgnoreCase).Trim();
-            if (kalan.Length > 0)
+            var kalan = Regex.Replace(hucre.Metin, @"[İI]mza\s*/\s*Ka[şs]e", "", RegexOptions.IgnoreCase).Trim();
+            if (kalan.Count(char.IsLetterOrDigit) >= 2)
             {
                 metinler.Add(kalan);
             }
@@ -228,8 +321,12 @@ public static class Ek16FormCozumleyici
                 alan = Ek16Alanlari.DanismanOnayi;
             }
 
-            var kalan = Regex.Replace(metin, @"(Adı|Soyadı|Tarih|İmza)\s*:", "", RegexOptions.IgnoreCase);
+            var kalan = Regex.Replace(metin, @"(Ad[ıi]|Soyad[ıi]|Tarih|[İI]mza)\s*:?", "", RegexOptions.IgnoreCase);
             kalan = TekSatir(kalan.Trim(' ', '.', '…'));
+            if (kalan.Count(char.IsLetterOrDigit) < 2)
+            {
+                kalan = string.Empty; // tarama kırıntısı ("(", "|") onay sayılmaz
+            }
             if (hucre.ResimVar)
             {
                 kalan = TekSatir("[imza görseli] " + kalan);

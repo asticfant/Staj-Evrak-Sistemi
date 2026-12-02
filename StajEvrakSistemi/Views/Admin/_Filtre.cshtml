@@ -1,0 +1,80 @@
+@model BelgeFiltresi
+@*
+    Belgeler ve Raporlar sayfalarının ortak filtre formu (GET: veriyi değiştirmez, adres paylaşılabilir).
+    Alan adları BelgeFiltresi ile aynı. Hangi sayfaya gönderileceği ViewData["FiltreEylemi"] ile gelir.
+*@
+@{
+    var eylem = ViewData["FiltreEylemi"] as string ?? "Belgeler";
+    string Tarih(DateTime? t) => t?.ToString("yyyy-MM-dd") ?? "";
+    var bulgular = new Dictionary<IssueTuru, string>
+    {
+        [IssueTuru.Uyusmazlik] = "Uyuşmazlık", [IssueTuru.BosAlan] = "Boş alan",
+        [IssueTuru.FormatHatasi] = "Kural ihlali", [IssueTuru.Uyari] = "Uyarı", [IssueTuru.Okunamadi] = "Okunamadı"
+    };
+}
+<form asp-action="@eylem" method="get" class="kagit mb-3 py-3">
+    <div class="filtre">
+        <div>
+            <label class="form-label" for="Durum">Durum</label>
+            <select id="Durum" name="Durum" class="form-select">
+                <option value="">Hepsi</option>
+                @foreach (var d in Enum.GetValues<DocumentDurum>())
+                {
+                    <option value="@d" selected="@(Model.Durum == d)">@d.GorunenAd()</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="OgrenciNo">Öğrenci no</label>
+            <input id="OgrenciNo" name="OgrenciNo" class="form-control" value="@Model.OgrenciNo" inputmode="numeric" />
+        </div>
+        <div>
+            <label class="form-label" for="AdSoyad">Ad soyad</label>
+            <input id="AdSoyad" name="AdSoyad" class="form-control" value="@Model.AdSoyad" />
+        </div>
+        <div>
+            <label class="form-label" for="Bolum">Bölüm</label>
+            <input id="Bolum" name="Bolum" class="form-control" value="@Model.Bolum" />
+        </div>
+        <div>
+            <label class="form-label" for="BaslangicTarihi">Yüklenme (başlangıç)</label>
+            <input id="BaslangicTarihi" name="BaslangicTarihi" type="date" class="form-control" value="@Tarih(Model.BaslangicTarihi)" />
+        </div>
+        <div>
+            <label class="form-label" for="BitisTarihi">Yüklenme (bitiş)</label>
+            <input id="BitisTarihi" name="BitisTarihi" type="date" class="form-control" value="@Tarih(Model.BitisTarihi)" />
+        </div>
+        <div>
+            <label class="form-label" for="DosyaTuru">Dosya türü</label>
+            <select id="DosyaTuru" name="DosyaTuru" class="form-select">
+                <option value="">Hepsi</option>
+                @foreach (var t in Enum.GetValues<DosyaTuru>())
+                {
+                    <option value="@t" selected="@(Model.DosyaTuru == t)">@t.ToString().ToUpperInvariant()</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="BulguTuru">Bulgu içeren</label>
+            <select id="BulguTuru" name="BulguTuru" class="form-select">
+                <option value="">Hepsi</option>
+                @foreach (var (tur, ad) in bulgular)
+                {
+                    <option value="@tur" selected="@(Model.BulguTuru == tur)">@ad</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="GoogleForm">Google Form</label>
+            <select id="GoogleForm" name="GoogleForm" class="form-select">
+                <option value="">Hepsi</option>
+                <option value="true" selected="@(Model.GoogleForm == true)">Gönderildi</option>
+                <option value="false" selected="@(Model.GoogleForm == false)">Gönderilmedi</option>
+            </select>
+        </div>
+        <div class="filtre-butonlari">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-funnel me-1"></i>Filtrele</button>
+            <a class="btn btn-outline-primary" asp-action="@eylem">Temizle</a>
+        </div>
+    </div>
+</form>

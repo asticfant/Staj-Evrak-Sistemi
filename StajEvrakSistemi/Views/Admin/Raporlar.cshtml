@@ -1,0 +1,130 @@
+@model RaporOzeti
+@{
+    ViewData["Title"] = "Raporlar";
+    var filtre = ViewData["Filtre"] as BelgeFiltresi ?? new BelgeFiltresi();
+    ViewData["FiltreEylemi"] = "Raporlar";
+    int Yuzde(int sayi, int toplam) => toplam == 0 ? 0 : (int)Math.Round(100.0 * sayi / toplam);
+    var enCokGun = Model.GunlukYukleme.Count == 0 ? 1 : Model.GunlukYukleme.Max(g => g.Sayi);
+    var bulguAdlari = new Dictionary<IssueTuru, string>
+    {
+        [IssueTuru.Uyusmazlik] = "uyuşmazlık", [IssueTuru.BosAlan] = "boş", [IssueTuru.FormatHatasi] = "kural ihlali",
+        [IssueTuru.Okunamadi] = "okunamadı", [IssueTuru.Uyari] = "uyarı"
+    };
+}
+
+<header class="sayfa-baslik">
+    <h1>Raporlar</h1>
+    <p>
+        Yüklenen Ek-16 belgelerinin özeti. Filtreler belge listesindekiyle aynı; örneğin bir bölümün
+        ya da tarih aralığının raporunu almak için filtreleyin.
+        @if (!filtre.BosMu) { <strong>Filtre uygulanıyor.</strong> }
+    </p>
+</header>
+
+<partial name="_Filtre" model="filtre" />
+
+<div class="kagit">
+    <div class="sayi-ozet">
+        <div><strong>@Model.Toplam</strong><span>belge</span></div>
+        <div><strong>%@Model.OnayOrani.ToString("0")</strong><span>onaylanan / tamamlanan</span></div>
+        <div><strong>@Model.Durumlar.GetValueOrDefault(DocumentDurum.HataliEksik)</strong><span>hatalı / eksik</span></div>
+        <div><strong>@Model.OcrIleOkunan</strong><span>taranmış (OCR ile okunan)</span></div>
+        <div><strong>@Model.OnaydanSonraDegisen</strong><span>onaydan sonra değişen</span></div>
+        <div><strong>@Model.GoogleFormGonderilen</strong><span>Google Form'a gönderilen</span></div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="kagit">
+            <h2 class="kagit-baslik">Durumlara göre</h2>
+            @foreach (var d in Enum.GetValues<DocumentDurum>())
+            {
+                var sayi = Model.Durumlar.GetValueOrDefault(d);
+                <div class="rapor-satir">
+                    <span class="rapor-ad"><partial name="_DurumRozeti" model="d" /></span>
+                    <span class="rapor-cubuk"><span style="width:@Yuzde(sayi, Model.Toplam)%"></span></span>
+                    <span class="rapor-sayi">@sayi</span>
+                </div>
+            }
+        </div>
+
+        <div class="kagit">
+            <h2 class="kagit-baslik">Dosya türleri</h2>
+            @if (Model.DosyaTurleri.Count == 0)
+            {
+                <p class="text-secondary mb-0">Belge yok.</p>
+            }
+            @foreach (var (tur, sayi) in Model.DosyaTurleri.OrderByDescending(x => x.Value))
+            {
+                <div class="rapor-satir">
+                    <span class="rapor-ad">@tur.ToString().ToUpperInvariant()</span>
+                    <span class="rapor-cubuk"><span style="width:@Yuzde(sayi, Model.Toplam)%"></span></span>
+                    <span class="rapor-sayi">@sayi</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="kagit">
+            <h2 class="kagit-baslik">En sık hatalar</h2>
+            <p class="text-secondary small">Kaç belgede görüldüğü (uyarılar hariç).</p>
+            @if (Model.SikBulgular.Count == 0)
+            {
+                <p class="text-secondary mb-0">Hata yok.</p>
+            }
+            else
+            {
+                var enCok = Model.SikBulgular.Max(b => b.BelgeSayisi);
+                @foreach (var b in Model.SikBulgular)
+                {
+                    <div class="rapor-satir">
+                        <span class="rapor-ad"><partial name="_AlanAdi" model="b.AlanAdi" /> <span class="text-secondary small">(@bulguAdlari[b.Tur])</span></span>
+                        <span class="rapor-cubuk tehlike"><span style="width:@Yuzde(b.BelgeSayisi, enCok)%"></span></span>
+                        <span class="rapor-sayi">@b.BelgeSayisi</span>
+                    </div>
+                }
+            }
+        </div>
+
+        <div class="kagit">
+            <h2 class="kagit-baslik">Günlük yükleme</h2>
+            @if (Model.GunlukYukleme.Count == 0)
+            {
+                <p class="text-secondary mb-0">Belge yok.</p>
+            }
+            @foreach (var g in Model.GunlukYukleme.TakeLast(14))
+            {
+                <div class="rapor-satir">
+                    <span class="rapor-ad">@g.Gun.ToString("dd.MM.yyyy")</span>
+                    <span class="rapor-cubuk"><span style="width:@Yuzde(g.Sayi, enCokGun)%"></span></span>
+                    <span class="rapor-sayi">@g.Sayi</span>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="kagit">
+    <h2 class="kagit-baslik">Bölümlere göre</h2>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Bölüm</th><th class="text-end">Belge</th><th class="text-end">Hatalı / Eksik</th><th class="text-end">Onaylandı</th><th class="text-end">Tamamlandı</th></tr></thead>
+            <tbody>
+                @foreach (var b in Model.Bolumler)
+                {
+                    <tr>
+                        <td>
+                            <a asp-action="Belgeler" asp-route-Bolum="@b.Bolum">@b.Bolum</a>
+                        </td>
+                        <td class="text-end">@b.Toplam</td>
+                        <td class="text-end">@b.Hatali</td>
+                        <td class="text-end">@b.Onaylandi</td>
+                        <td class="text-end">@b.Tamamlandi</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

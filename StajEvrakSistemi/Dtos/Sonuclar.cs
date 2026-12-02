@@ -42,7 +42,43 @@ public class BelgeFiltresi
     public string? Bolum { get; set; }
     public DateTime? BaslangicTarihi { get; set; }
     public DateTime? BitisTarihi { get; set; }
+
+    /// <summary>Ad soyadda geçen metin</summary>
+    public string? AdSoyad { get; set; }
+    public DosyaTuru? DosyaTuru { get; set; }
+
+    /// <summary>Belgede bu türden en az bir bulgu olsun (örn. Uyusmazlik, FormatHatasi)</summary>
+    public IssueTuru? BulguTuru { get; set; }
+
+    /// <summary>true: forma gönderildi, false: gönderilmedi / başarısız</summary>
+    public bool? GoogleForm { get; set; }
+
+    public bool BosMu =>
+        Durum == null && string.IsNullOrWhiteSpace(OgrenciNo) && string.IsNullOrWhiteSpace(Bolum) &&
+        BaslangicTarihi == null && BitisTarihi == null && string.IsNullOrWhiteSpace(AdSoyad) &&
+        DosyaTuru == null && BulguTuru == null && GoogleForm == null;
 }
+
+/// <summary>Admin rapor sayfasının özeti (Final: raporlar ve veri filtreleme).</summary>
+public class RaporOzeti
+{
+    public int Toplam { get; set; }
+    public Dictionary<DocumentDurum, int> Durumlar { get; set; } = new();
+    public List<BolumSatiri> Bolumler { get; set; } = new();
+    public List<BulguSatiri> SikBulgular { get; set; } = new();
+    public Dictionary<DosyaTuru, int> DosyaTurleri { get; set; } = new();
+    public int OcrIleOkunan { get; set; }
+    public int OnaydanSonraDegisen { get; set; }
+    public int GoogleFormGonderilen { get; set; }
+    public int GoogleFormBasarisiz { get; set; }
+    public List<GunSatiri> GunlukYukleme { get; set; } = new();
+    public double OnayOrani => Toplam == 0 ? 0 :
+        100.0 * (Durumlar.GetValueOrDefault(DocumentDurum.Onaylandi) + Durumlar.GetValueOrDefault(DocumentDurum.Tamamlandi)) / Toplam;
+}
+
+public record BolumSatiri(string Bolum, int Toplam, int Hatali, int Onaylandi, int Tamamlandi);
+public record BulguSatiri(string AlanAdi, IssueTuru Tur, int BelgeSayisi);
+public record GunSatiri(DateTime Gun, int Sayi);
 
 /// <summary>Belge detay / rapor sayfasında gösterilecek her şey.</summary>
 public class BelgeDetay

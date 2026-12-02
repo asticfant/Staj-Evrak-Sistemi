@@ -18,10 +18,12 @@ package "Controllers" {
     + Belgelerim()
     + Rapor(documentId : int)
     + BelgeDegistir(form : BelgeDegistirFormu, dosya)
-    + GoogleFormUrlKaydet(url : string)
+    + GoogleFormUrlKaydet(url : string)  // geçersizse pop-up
   }
   class AdminController <<Authorize: Admin>> {
     + Belgeler(filtre : BelgeFiltresi)
+    + BelgelerCsv(filtre : BelgeFiltresi)
+    + Raporlar(filtre : BelgeFiltresi)
     + Tamamlananlar()
     + BelgeDetay(documentId : int)
     + Tamamla(documentId : int)
@@ -30,7 +32,9 @@ package "Controllers" {
     + VeriSetiYukle(dosya)
     + Yoneticiler()
     + Yoneticiler(form : AdminFormu)
-    + Ek17Olustur(documentId : int)
+    + Ek17(documentId : int)
+    + Ek17Toplu()
+    + GoogleFormGonder(documentId : int)
   }
 }
 
@@ -48,7 +52,7 @@ package "Services (detayı Diyagram 3 ve 4'te)" {
   class DocumentService <<ref>>
   class BelgeSorguService <<ref>>
   class DatasetImportService <<ref>>
-  class Ek17Generator <<planlanan>> <<ref>>
+  class Ek17Generator <<ref>>
 }
 
 AccountController ..> AuthService
@@ -74,6 +78,7 @@ end note
 note bottom of StudentController
   EvrakYukle: dosya + staj formu tek sayfada.
   Profil tamamlanmadan belge yüklenemez.
-  GoogleFormUrlKaydet: final.
+  GoogleFormUrlKaydet: biçim + erişim kontrolü,
+  geçersizse pop-up uyarı.
 end note
 @enduml

@@ -20,7 +20,12 @@ rectangle "Staj Evrak Doğrulama Sistemi" {
   usecase "Belge detayı ve veri seti\nkarşılaştırmasını incele" as UC10
   usecase "Belgeyi tamamla" as UC11
   usecase "Belgeyi güncelle / sil" as UC12
-  usecase "Ek-17 oluştur\n(final)" as UC13
+  usecase "Ek-17 oluştur\n(tek / toplu ZIP)" as UC13
+  usecase "Google Form adresi gir" as UC14
+  usecase "Belgeyi değiştir\n(şifre ile)" as UC15
+  usecase "Raporları görüntüle /\nCSV'ye aktar" as UC16
+  usecase "Admin hesabı oluştur" as UC17
+  usecase "Bilgileri Google Form'a\ngönder" as UC18
 }
 
 S --> UC0
@@ -36,6 +41,12 @@ A --> UC10
 A --> UC11
 A --> UC12
 A --> UC13
+S --> UC14
+S --> UC15
+A --> UC16
+A --> UC17
+UC11 ..> UC18 : <<include>>
+UC15 ..> UC5 : <<include>>
 
 UC3 ..> UC4 : <<include>>
 UC3 ..> UC5 : <<include>>

@@ -35,6 +35,13 @@ entity "Documents" as Documents {
   * DosyaTuru : string
   * Durum : string
   * YuklenmeTarihi : datetime
+  * DegisiklikSayisi : int
+  SonDegisiklikTarihi : datetime
+  DegisiklikNedeni : string
+  * OnaydanSonraDegisti : bool
+  * GoogleFormGonderildi : bool
+  GoogleFormDurumu : string
+  GoogleFormTarihi : datetime
 }
 
 entity "StajBilgileri" as Staj {

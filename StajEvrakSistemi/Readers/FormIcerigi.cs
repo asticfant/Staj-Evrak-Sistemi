@@ -8,6 +8,9 @@ namespace StajEvrakSistemi.Readers;
 public class FormIcerigi
 {
     public List<FormTablosu> Tablolar { get; } = new();
+
+    /// <summary>Tablolar OCR ile mi okundu? (taranmış belge; karşılaştırmada küçük yazım farkları tolere edilir)</summary>
+    public bool OcrIle { get; set; }
 }
 
 public class FormTablosu

@@ -24,6 +24,15 @@ public class ProfilService
         return await _db.Students.FindAsync(studentId);
     }
 
+    /// <summary>Öğrencinin Google Form adresini kaydeder (null: siler). Biçim kontrolü controller'da yapılır.</summary>
+    public async Task GoogleFormUrlKaydet(int studentId, string? url)
+    {
+        var ogrenci = await _db.Students.FindAsync(studentId)
+            ?? throw new KeyNotFoundException("Öğrenci bulunamadı");
+        ogrenci.GoogleFormUrl = url;
+        await _db.SaveChangesAsync();
+    }
+
     /// <summary>
     /// Profil formundaki bilgileri öğrenciye kaydeder.
     /// Zorunlu alanlar boş olmamalı; kimlik no (T.C./yabancı), telefon ve adres

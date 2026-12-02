@@ -49,6 +49,7 @@
                         {
                             <li class="nav-item"><a class="nav-link @Aktif("Admin", "Belgeler")" asp-controller="Admin" asp-action="Belgeler"><i class="bi bi-files"></i>Belgeler</a></li>
                             <li class="nav-item"><a class="nav-link @Aktif("Admin", "Tamamlananlar")" asp-controller="Admin" asp-action="Tamamlananlar"><i class="bi bi-patch-check"></i>Tamamlananlar</a></li>
+                            <li class="nav-item"><a class="nav-link @Aktif("Admin", "Raporlar")" asp-controller="Admin" asp-action="Raporlar"><i class="bi bi-bar-chart"></i>Raporlar</a></li>
                             <li class="nav-item"><a class="nav-link @Aktif("Admin", "VeriSetiYukle")" asp-controller="Admin" asp-action="VeriSetiYukle"><i class="bi bi-table"></i>Veri seti</a></li>
                             <li class="nav-item"><a class="nav-link @Aktif("Admin", "Yoneticiler")" asp-controller="Admin" asp-action="Yoneticiler"><i class="bi bi-people"></i>Yöneticiler</a></li>
                         }
@@ -86,6 +87,8 @@
             @RenderBody()
         </div>
     </main>
+
+    <partial name="_Popup" />
 
     <footer class="alt-bilgi">
         <div class="container">

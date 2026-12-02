@@ -11,10 +11,25 @@
 //    data-tarih-baslangic / data-tarih-bitis : bitiş başlangıçtan önce olamaz
 //    data-gun-grubu      : en az bir checkbox seçilmeli
 //    data-tek-gonderim   : form gönderilince buton kilitlenir (iki kez gönderilmesin)
+//    data-google-form    : Google Form adresi biçim kontrolü; geçersizse pop-up uyarı açılır
 // =====================================================================
 
 (function () {
     "use strict";
+
+    // Google Form yanıt adresi: https://docs.google.com/forms/d/e/<id>/viewform (sorgu kısmı serbest)
+    function googleFormAdresiMi(adres) {
+        return /^https:\/\/docs\.google\.com\/forms\/d\/e\/[A-Za-z0-9_-]{20,}\/viewform\/?(\?.*)?$/.test(adres);
+    }
+
+    // Layout'taki ortak pop-up penceresini başlık ve mesajla açar
+    function popupGoster(baslik, mesaj) {
+        var pencere = document.getElementById("popupUyari");
+        if (!pencere) { alert(mesaj); return; }
+        pencere.querySelector("[data-popup-baslik]").textContent = baslik;
+        pencere.querySelector("[data-popup-mesaj]").textContent = mesaj;
+        bootstrap.Modal.getOrCreateInstance(pencere).show();
+    }
 
     // Bir alanın altına hata mesajı yazar (yoksa oluşturur) ve alanı kırmızı yapar.
     function hataGoster(alan, mesaj, kapsayici) {
@@ -97,6 +112,12 @@
         });
 
         // Tarih ve gün alanları değişince uyarıyı güncelle
+        // Sunucu bir pop-up mesajı gönderdiyse (TempData["Popup"]) sayfa açılınca göster
+        var sunucuPopup = document.getElementById("popupUyari");
+        if (sunucuPopup && sunucuPopup.dataset.otomatik === "1") {
+            bootstrap.Modal.getOrCreateInstance(sunucuPopup).show();
+        }
+
         document.querySelectorAll("form").forEach(function (form) {
             form.querySelectorAll("[data-tarih-baslangic], [data-tarih-bitis]").forEach(function (alan) {
                 alan.addEventListener("change", function () { tarihlerGecerliMi(form); });
@@ -113,6 +134,15 @@
                 });
                 if (!tarihlerGecerliMi(form)) gecerli = false;
                 if (!gunlerGecerliMi(form)) gecerli = false;
+
+                var formAdresi = form.querySelector("[data-google-form]");
+                if (formAdresi && formAdresi.value.trim() !== "" && !googleFormAdresiMi(formAdresi.value.trim())) {
+                    olay.preventDefault();
+                    popupGoster("Google Form adresi geçersiz",
+                        "Adres https://docs.google.com/forms/d/e/…/viewform biçiminde olmalı. " +
+                        "Formu açıp \"Gönder\" düğmesindeki bağlantı simgesinden aldığın yanıt bağlantısını yapıştır.");
+                    return;
+                }
 
                 if (!gecerli) {
                     olay.preventDefault();
