@@ -345,9 +345,9 @@ public class GoogleFormIntegrationService
 
                 if (yanit.IsSuccessStatusCode)
                 {
-                    // Google başarılı gönderimde onay sayfası döner; o sayfada FB_PUBLIC_LOAD_DATA_ (form) yoktur.
-                    // Form tekrar dönmüşse bir soru kabul edilmemiştir (örn. yanlış biçim).
-                    if (govde.Contains("FB_PUBLIC_LOAD_DATA_"))
+                    // Google başarılı gönderimde "Yanıtınız kaydedildi" onay sayfasını döner (yeni Forms'ta bu sayfada da
+                    // FB_PUBLIC_LOAD_DATA_ bulunur). Onay işareti yoksa ve form yeniden gelmişse bir cevap kabul edilmemiştir.
+                    if (!OnaySayfasiMi(govde) && govde.Contains("FB_PUBLIC_LOAD_DATA_"))
                     {
                         return FormGonderimSonucu.Hata("Google formu kabul etmedi; bir cevabın biçimi uygun değil.", yanit.StatusCode);
                     }
@@ -387,6 +387,11 @@ public class GoogleFormIntegrationService
     // -----------------------------------------------------------------
     //  Yardımcılar
     // -----------------------------------------------------------------
+
+    /// <summary>Gönderimden sonra dönen sayfa onay sayfası mı? (Türkçe / İngilizce arayüz ve onay mesajı kutusu)</summary>
+    private static bool OnaySayfasiMi(string html) =>
+        html.Contains("freebirdFormviewerViewResponseConfirmationMessage") || html.Contains("vHW8K") ||
+        Regex.IsMatch(html, "Yanıtınız kaydedildi|Yanıtınız gönderildi|has been recorded", RegexOptions.IgnoreCase);
 
     private static Dictionary<string, string?> AlanDegerleri(StajBasvuru b) => new()
     {
