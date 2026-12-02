@@ -161,6 +161,11 @@ public class GoogleFormIntegrationService
             {
                 return (null, "Form Google hesabıyla giriş istiyor; \"Yanıtlayanların oturum açması gerekir\" ayarı kapalı olmalı.");
             }
+            if (yanit.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                return (null, "Form herkese açık değil (Google girişi istiyor). Formun Yayınla / Ayarlar bölümünde " +
+                              "yanıtlayanları \"Bağlantıya sahip olan herkes\" yapın; kuruluşla sınırlama ve oturum açma zorunluluğu kapalı olmalı.");
+            }
             if (yanit.StatusCode == HttpStatusCode.NotFound)
             {
                 return (null, "Form bulunamadı (silinmiş ya da link hatalı).");
