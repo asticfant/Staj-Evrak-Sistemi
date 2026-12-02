@@ -20,6 +20,9 @@ package "Validators (detayı Diyagram 2'de)" {
 package "Services" {
   class AuthService {
     + KayitOl(kullaniciAdi : string, email : string, sifre : string, sifreTekrar : string) : IslemSonucu
+    + AdminOlustur(yapan : Admin, form : AdminFormu) : IslemSonucu
+    + Adminler() : List<Admin>
+    + SifreDogruMu(kullanici : User, sifre : string) : bool
     + GirisYap(kullaniciAdiVeyaEmail : string, sifre : string) : GirisSonucu
     + CikisYap()
     + AktifKullaniciGetir() : User

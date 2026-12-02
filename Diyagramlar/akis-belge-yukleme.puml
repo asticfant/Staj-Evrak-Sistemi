@@ -41,7 +41,7 @@ if (Dosya türü için okuyucu var mı?\n(vizede PDF ve DOCX)) then (hayır)
   :Belge İnceleniyor'da kalır,\nadmin elle inceler;
   stop
 endif
-:PdfReader / DocxReader: "Etiket: değer"\nsatırları Ek-16 alanlarına çevrilir;
+:PdfReader / DocxReader: formdaki tablolar çıkarılır;\nEk16FormCozumleyici etiketleri bölüme göre\nEk-16 alanlarına çevirir (34 alan);
 if (Okunabilir alan bulundu mu?) then (hayır)
   :"Okunabilir metin bulunamadı"\n(taranmış belge) → İnceleniyor;
   stop

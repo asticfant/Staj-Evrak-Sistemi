@@ -1,0 +1,78 @@
+@model AdminFormu
+@{
+    ViewData["Title"] = "Yöneticiler";
+    var adminler = ViewBag.Adminler as List<Admin> ?? new List<Admin>();
+}
+
+<header class="sayfa-baslik">
+    <h1>Yöneticiler</h1>
+    <p>
+        Kayıt sayfası sadece öğrenci hesabı açar. Yeni bir admin hesabını yalnızca giriş yapmış bir admin,
+        kendi şifresini tekrar girerek oluşturabilir.
+    </p>
+</header>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="kagit">
+            <h2 class="kagit-baslik">Admin hesapları (@adminler.Count)</h2>
+            <ul class="list-unstyled mb-0">
+                @foreach (var a in adminler)
+                {
+                    <li class="py-2 border-bottom">
+                        <i class="bi bi-person-badge me-1" aria-hidden="true"></i>
+                        <span class="fw-medium">@a.KullaniciAdi</span>
+                        <span class="text-secondary small d-block">@a.Email</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="kagit">
+            <h2 class="kagit-baslik">Yeni admin hesabı</h2>
+            <form asp-action="Yoneticiler" method="post" novalidate>
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="KullaniciAdi" class="form-label">Kullanıcı adı *</label>
+                        <input asp-for="KullaniciAdi" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="KullaniciAdi" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Email" class="form-label">E-posta *</label>
+                        <input asp-for="Email" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Sifre" class="form-label">Şifre * <span class="text-secondary small">(en az 8 karakter)</span></label>
+                        <input asp-for="Sifre" class="form-control" autocomplete="new-password" />
+                        <span asp-validation-for="Sifre" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="SifreTekrar" class="form-label">Şifre tekrar *</label>
+                        <input asp-for="SifreTekrar" class="form-control" autocomplete="new-password" />
+                        <span asp-validation-for="SifreTekrar" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="MevcutSifre" class="form-label">Onay için kendi şifreniz *</label>
+                        <input asp-for="MevcutSifre" class="form-control" autocomplete="current-password" />
+                        <span asp-validation-for="MevcutSifre" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="form-alt mt-4">
+                    <button type="submit" class="btn btn-primary" data-tek-gonderim>
+                        <i class="bi bi-person-plus me-1"></i>Admin hesabı oluştur
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

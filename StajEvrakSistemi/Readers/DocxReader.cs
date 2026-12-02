@@ -1,87 +1,88 @@
-using DocumentFormat.OpenXml.Packaging;
-using W = DocumentFormat.OpenXml.Wordprocessing;   // "Document", "Table" adları Models ile çakışmasın diye takma ad
+using System.IO.Compression;
+using System.Text;
+using System.Xml.Linq;
 
 namespace StajEvrakSistemi.Readers;
 
 /// <summary>
-/// Bilgisayarda doldurulmuş .docx Ek-16'yı okur (DocumentFormat.OpenXml).
-/// Ayrıştırma ve etiket eşleme üst sınıfta (EtiketliOkuyucu); burada sadece
-/// Word belgesinden satırların nasıl çıkarılacağı yazılır.
+/// Word (.docx) okuyucu.
+/// .docx dosyası aslında bir ZIP arşividir; belgenin içeriği "word/document.xml" dosyasındadır.
+/// Bu XML'deki tablolar (w:tbl) → satırlar (w:tr) → hücreler (w:tc) sırasıyla gezilir.
 ///
-/// İki yazım biçimini de destekler:
-///  1) Paragraf:  "Öğrenci No: 230000001"
-///  2) Tablo:     | Öğrenci No | 230000001 |   (etiket hücresi + değer hücresi)
-///     Aynı satırda iki çift varsa (| Ad Soyad | Ali | Öğrenci No | 23.. |) ikisi de okunur.
+/// Sağlık statüsü kutucukları Word içerik denetimi (checkbox) olarak durur; işaretli kutu
+/// metinde "☒", boş kutu "☐" olarak görünür. Ek16FormCozumleyici bu işarete bakar.
 /// </summary>
-public class DocxReader : EtiketliOkuyucu
+public class DocxReader : Ek16FormOkuyucu
 {
-    protected override IEnumerable<string> SatirlariOku(string dosyaYolu)
+    private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    private static readonly XNamespace W14 = "http://schemas.microsoft.com/office/word/2010/wordml";
+
+    protected override FormIcerigi TablolariOku(string dosyaYolu)
     {
-        var satirlar = new List<string>();
+        using var zip = ZipFile.OpenRead(dosyaYolu);
+        var giris = zip.GetEntry("word/document.xml")
+            ?? throw new InvalidDataException("Word belgesinin içeriği (word/document.xml) bulunamadı.");
 
-        using var belge = WordprocessingDocument.Open(dosyaYolu, false);
-        var govde = belge.MainDocumentPart?.Document?.Body;
-        if (govde == null)
+        XDocument xml;
+        using (var akis = giris.Open())
         {
-            return satirlar;
+            xml = XDocument.Load(akis);
         }
 
-        // Gövdedeki öğeleri belgedeki sırasıyla dolaş
-        foreach (var oge in govde.ChildElements)
+        var icerik = new FormIcerigi();
+
+        // Sadece en dıştaki tablolar (iç içe tablo formda yok ama olursa üst tablonun hücresinde kalsın)
+        foreach (var tbl in xml.Descendants(W + "tbl").Where(t => !t.Ancestors(W + "tbl").Any()))
         {
-            if (oge is W.Paragraph paragraf)
+            var tablo = new FormTablosu();
+            foreach (var tr in tbl.Elements(W + "tr"))
             {
-                satirlar.Add(paragraf.InnerText);
+                var satir = tr.Elements(W + "tc")
+                    .Select(tc => new FormHucresi
+                    {
+                        Metin = HucreMetni(tc),
+                        ResimVar = tc.Descendants(W + "drawing").Any() || tc.Descendants(W + "pict").Any()
+                    })
+                    .ToList();
+                tablo.Satirlar.Add(satir);
             }
-            else if (oge is W.Table tablo)
-            {
-                foreach (var tabloSatiri in tablo.Descendants<W.TableRow>())
-                {
-                    satirlar.AddRange(TabloSatiriniOku(tabloSatiri));
-                }
-            }
+            icerik.Tablolar.Add(tablo);
         }
 
-        return satirlar;
+        return icerik;
     }
 
-    /// <summary>
-    /// Tablo satırını "Etiket: değer" metinlerine çevirir.
-    /// İlk hücrede ':' yoksa hücreler (etiket, değer) çiftleri olarak okunur;
-    /// varsa her hücre zaten "Etiket: değer" biçimindedir.
-    /// </summary>
-    private static IEnumerable<string> TabloSatiriniOku(W.TableRow tabloSatiri)
+    /// <summary>Hücredeki paragrafları boşlukla birleştirir.</summary>
+    private static string HucreMetni(XElement tc)
     {
-        var hucreler = tabloSatiri.Elements<W.TableCell>()
-            .Select(HucreMetni)
-            .ToList();
-
-        if (hucreler.Count >= 2 && !hucreler[0].Contains(':'))
-        {
-            for (var i = 0; i + 1 < hucreler.Count; i += 2)
-            {
-                var etiket = hucreler[i].TrimEnd(':', ' ');
-                if (etiket.Length > 0)
-                {
-                    yield return $"{etiket}: {hucreler[i + 1]}";
-                }
-            }
-        }
-        else
-        {
-            foreach (var hucre in hucreler)
-            {
-                yield return hucre;
-            }
-        }
+        var paragraflar = tc.Descendants(W + "p").Select(ParagrafMetni);
+        return string.Join(" ", paragraflar).Trim();
     }
 
-    /// <summary>Hücredeki paragrafları tek satırda birleştirir.</summary>
-    private static string HucreMetni(W.TableCell hucre)
+    private static string ParagrafMetni(XElement p)
     {
-        var parcalar = hucre.Elements<W.Paragraph>()
-            .Select(p => p.InnerText.Trim())
-            .Where(t => t.Length > 0);
-        return string.Join(" ", parcalar);
+        var sb = new StringBuilder();
+        foreach (var e in p.Descendants())
+        {
+            if (e.Name == W + "t")
+            {
+                // Kutucuk metni Word'de "☒/☐" olarak tutulur; yine de asıl işaret w14:checked değeridir.
+                var kutu = e.Ancestors(W + "sdt").FirstOrDefault()?.Descendants(W14 + "checked").FirstOrDefault();
+                if (kutu != null)
+                {
+                    var isaretli = (string?)kutu.Attribute(W14 + "val") is "1" or "true";
+                    sb.Append(isaretli ? '☒' : '☐');
+                }
+                else
+                {
+                    sb.Append(e.Value);
+                }
+            }
+            else if (e.Name == W + "tab" || e.Name == W + "br")
+            {
+                sb.Append(' ');
+            }
+        }
+        return sb.ToString();
     }
 }

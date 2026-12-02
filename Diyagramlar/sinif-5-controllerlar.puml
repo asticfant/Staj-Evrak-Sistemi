@@ -17,6 +17,7 @@ package "Controllers" {
     + StajBilgisiDuzelt(documentId : int, staj : StajBilgisi)
     + Belgelerim()
     + Rapor(documentId : int)
+    + BelgeDegistir(form : BelgeDegistirFormu, dosya)
     + GoogleFormUrlKaydet(url : string)
   }
   class AdminController <<Authorize: Admin>> {
@@ -27,6 +28,8 @@ package "Controllers" {
     + DurumGuncelle(documentId : int, durum : DocumentDurum)
     + BelgeSil(documentId : int)
     + VeriSetiYukle(dosya)
+    + Yoneticiler()
+    + Yoneticiler(form : AdminFormu)
     + Ek17Olustur(documentId : int)
   }
 }

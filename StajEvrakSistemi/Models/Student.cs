@@ -19,6 +19,17 @@ public class Student : User
 
     public List<Document> Belgeler { get; set; } = new();
 
+    /// <summary>Ek-16 formundaki 6 sağlık yardım statüsü seçeneği (profilde açılır liste).</summary>
+    public static readonly string[] SaglikSecenekleri =
+    {
+        "1- Genel Sağlık sigortası kapsamındayım",
+        "2- Anne-Baba üzerinden sağlık yardımı almaktayım",
+        "3- Sosyal Sigortalar Kurumu’na tabi olarak çalıştığımdan kendi sağlık yardımım var",
+        "4- Bağ-Kur’a tabi olarak çalıştığımdan kendi sağlık yardımım var",
+        "5- Emekli Sandığı’na tabi olarak çalıştığımdan kendi sağlık yardımım var",
+        "6- Herhangi bir sosyal güvencem olmadığından sağlık yardımı alamıyorum"
+    };
+
     // EF Core için
     private Student() { }
 

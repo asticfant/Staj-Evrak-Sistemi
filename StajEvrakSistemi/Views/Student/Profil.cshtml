@@ -75,12 +75,14 @@
                 </div>
                 <div class="col-md-8">
                     <label asp-for="SaglikYardimiStatusu" class="form-label">Sağlık yardımı statüsü</label>
-                    <input asp-for="SaglikYardimiStatusu" class="form-control" list="saglik" />
-                    <datalist id="saglik">
-                        <option value="Var"></option>
-                        <option value="Yok"></option>
-                        <option value="Ailesinden alıyor"></option>
-                    </datalist>
+                    <select asp-for="SaglikYardimiStatusu" class="form-select">
+                        <option value="">Seç</option>
+                        @foreach (var secenek in Student.SaglikSecenekleri)
+                        {
+                            <option value="@secenek">@secenek</option>
+                        }
+                    </select>
+                    <div class="form-text">Ek-16'da işaretlediğiniz kutuyla aynı olmalı.</div>
                 </div>
             </div>
         </section>

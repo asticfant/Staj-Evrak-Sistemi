@@ -118,6 +118,15 @@
         </div>
     }
 
+    @if (belge.Durum == DocumentDurum.Onaylandi)
+    {
+        <p class="text-secondary small mt-3 mb-0">
+            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+            Belgen sistem tarafından doğrulandı (1. onay). Admin inceleyip tamamladığında (2. onay) belge kesinleşir.
+            O zamana kadar gerekirse aşağıdan dosyanı değiştirebilirsin.
+        </p>
+    }
+
     @if (Model.OkunanAlanlar.Count > 0)
     {
         <details class="ek-bilgi mt-4">
@@ -132,3 +141,41 @@
         </details>
     }
 </div>
+
+@if (belge.Durum != DocumentDurum.Tamamlandi)
+{
+    <div class="kagit">
+        <h2 class="kagit-baslik">Belgeyi değiştir</h2>
+        <p class="text-secondary small">
+            Yeni dosya baştan okunur ve tekrar kontrol edilir.
+            @if (belge.Durum == DocumentDurum.Onaylandi)
+            {
+                <strong>Belgen şu an onaylı; değiştirirsen onay kalkar ve admin değişikliği ayrıca görür.</strong>
+            }
+            Güvenlik için şifreni tekrar girmen gerekiyor.
+        </p>
+        <form asp-action="BelgeDegistir" method="post" enctype="multipart/form-data" class="row g-3" novalidate>
+            <input type="hidden" name="DocumentId" value="@belge.Id" />
+            <div class="col-md-6">
+                <label class="form-label" for="yeniDosya">Yeni dosya *</label>
+                <input id="yeniDosya" name="dosya" type="file" class="form-control"
+                       accept=".doc,.docx,.pdf,.jpg,.jpeg,.png" required
+                       data-dosya-kontrol data-uzantilar=".doc,.docx,.pdf,.jpg,.jpeg,.png" data-max-mb="10" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="degistirSifre">Şifren *</label>
+                <input id="degistirSifre" name="Sifre" type="password" class="form-control" autocomplete="current-password" required />
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="degistirNeden">Neden değiştiriyorsun? *</label>
+                <input id="degistirNeden" name="Neden" class="form-control" maxlength="300" required
+                       placeholder="örn. işverenin kaşesi eksikti, yenisini yükledim" />
+            </div>
+            <div class="col-12 form-alt">
+                <button type="submit" class="btn btn-outline-primary" data-tek-gonderim>
+                    <i class="bi bi-arrow-repeat me-1"></i>Belgeyi değiştir
+                </button>
+            </div>
+        </form>
+    </div>
+}

@@ -12,7 +12,8 @@ namespace StajEvrakSistemi.Services;
 ///  - FormIleKarsilastir   : belgeden okunan  &lt;-&gt; öğrencinin girdiği (öğrenci tarafı, "teslime hazır mı?")
 ///  - VeriSetiIleKarsilastir: belgeden okunan &lt;-&gt; Excel veri seti (admin tarafı)
 /// Alan adları Readers/Ek16Alanlari sınıfındaki sabitlerdir.
-/// Belgede okunmayan alanlar (örn. test PDF'lerinde staj tarihleri, işyeri adı) karşılaştırılmaz.
+/// Sadece iki tarafta da karşılığı olan alanlar karşılaştırılır (örn. işyeri faksı, işveren bilgileri
+/// ve onay alanları okunur ama karşılaştırılmaz; onlar Bölüm 6 kurallarıyla kontrol edilir).
 /// </summary>
 public class ComparisonService
 {
@@ -170,8 +171,8 @@ public class ComparisonService
 
     /// <summary>
     /// İki değeri karşılaştırılabilir hale getirir.
-    /// PDF'ler Türkçe karakter kullanmıyor ("Yilmaz"), profilde "Yılmaz" yazılıyor;
-    /// bu yüzden büyük harfe çevirdikten sonra Türkçe harfler ASCII karşılığına indirilir.
+    /// Büyük/küçük harf ve Türkçe harf farkı ("Yilmaz" / "Yılmaz") önemsiz sayılır:
+    /// büyük harfe çevirdikten sonra Türkçe harfler ASCII karşılığına indirilir.
     /// </summary>
     private string Normalize(string alanAdi, string? deger)
     {
@@ -205,7 +206,15 @@ public class ComparisonService
 
             case Ek16Alanlari.Email:
             case Ek16Alanlari.IsyeriEmail:
-                return deger.Trim().ToLowerInvariant();
+                return Regex.Replace(deger, @"\s+", "").ToLowerInvariant();
+
+            case Ek16Alanlari.Ek16TeslimYili:
+                // Formda "2026-2027 Bahar", veri setinde "2026-2027": yıl aralığı karşılaştırılır
+                var yil = Regex.Match(deger, @"(\d{4})\s*[-/]\s*(\d{4})");
+                return yil.Success ? $"{yil.Groups[1].Value}-{yil.Groups[2].Value}" : Metin(deger);
+
+            case Ek16Alanlari.SaglikYardimiStatusu:
+                return SaglikSecenegi(deger);
 
             case Ek16Alanlari.Uyruk:
                 var uyruk = Metin(deger).Replace(".", "");
@@ -219,6 +228,28 @@ public class ComparisonService
             default:
                 return Metin(deger);
         }
+    }
+
+    /// <summary>
+    /// Ek-16'daki 6 sağlık statüsü seçeneğinin numarası. Belgeden işaretli kutunun numarası ("2"),
+    /// profilden/veri setinden seçeneğin metni ("2- Anne-Baba üzerinden ...") gelir; ikisi de numaraya indirilir.
+    /// </summary>
+    public static string SaglikSecenegi(string deger)
+    {
+        var bas = Regex.Match(deger.Trim(), @"^([1-6])(\D|$)");
+        if (bas.Success)
+        {
+            return bas.Groups[1].Value;
+        }
+
+        var m = Metin(deger);
+        if (m.Contains("GENEL SAGLIK")) return "1";
+        if (m.Contains("ANNE") || m.Contains("BABA")) return "2";
+        if (m.Contains("SOSYAL SIGORTALAR") || m.Contains("SGK")) return "3";
+        if (m.Contains("BAG-KUR") || m.Contains("BAGKUR") || m.Contains("BAG KUR")) return "4";
+        if (m.Contains("EMEKLI SANDIGI")) return "5";
+        if (m.Contains("GUVENCEM") || m.Contains("ALAMIYORUM")) return "6";
+        return m;
     }
 
     /// <summary>Trim + fazla boşlukları teke indir + tr-TR büyük harf + Türkçe harfleri sadeleştir.</summary>
