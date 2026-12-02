@@ -516,6 +516,14 @@ details.ek-bilgi[open] summary { margin-bottom: .75rem; }
 .sayi-ozet strong { display: block; font-family: var(--yazi-baslik); font-size: 2rem; line-height: 1.1; }
 .sayi-ozet span { color: var(--murekkep-soluk); font-size: .9rem; }
 
+/* Rapor sayfası: yatay çubuklar (grafik kütüphanesi olmadan) */
+.rapor-satir { display: grid; grid-template-columns: minmax(9rem, 14rem) 1fr 2.5rem; gap: .75rem; align-items: center; padding: .35rem 0; }
+.rapor-ad { font-size: .9rem; }
+.rapor-cubuk { display: block; height: .6rem; background: var(--bs-secondary-bg, #eef0f5); border-radius: 1rem; overflow: hidden; }
+.rapor-cubuk > span { display: block; height: 100%; background: var(--muhur, #4A3AB8); border-radius: 1rem; }
+.rapor-cubuk.tehlike > span { background: #b4413c; }
+.rapor-sayi { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+
 /* ---------- 11. Küçük ekranlar ---------- */
 @media (max-width: 767.98px) {
   .form-bolumu { grid-template-columns: 1fr; gap: .75rem; }

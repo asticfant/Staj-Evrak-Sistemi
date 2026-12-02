@@ -12,10 +12,12 @@ public class BelgeIslemeService
 {
     private readonly AppDbContext _db;
     private readonly OkuyucuSecici _okuyucuSecici;
+    private readonly KuralDenetimi _kurallar;
     private readonly ComparisonService _karsilastirma;
 
-    public BelgeIslemeService(AppDbContext db, OkuyucuSecici okuyucuSecici, ComparisonService karsilastirma)
+    public BelgeIslemeService(AppDbContext db, OkuyucuSecici okuyucuSecici, ComparisonService karsilastirma, KuralDenetimi kurallar)
     {
+        _kurallar = kurallar;
         _db = db;
         _okuyucuSecici = okuyucuSecici;
         _karsilastirma = karsilastirma;
@@ -92,10 +94,18 @@ public class BelgeIslemeService
 
         // 4) Öğrencinin girdiği bilgilerle karşılaştır
         var hatalar = _karsilastirma.FormIleKarsilastir(document.Student!, document.StajBilgisi!, document.OkunanAlanlar);
+
+        // 5) Bölüm 6 kuralları (biçim, kimlik, tarihler, onay/imza, mühendis sayısı).
+        //    Karşılaştırmanın zaten bildirdiği alan + tür tekrar yazılmaz.
+        var teslim = document.SonDegisiklikTarihi ?? document.YuklenmeTarihi;
+        var kuralBulgulari = _kurallar.Denetle(alanlar, document.Student!, document.StajBilgisi!, teslim.ToLocalTime());
+        var ocr = alanlar.GetValueOrDefault(Ek16Alanlari.OkumaYontemi) == "OCR";
+        var uyusan = _karsilastirma.UyusanAlanlar(document.Student!, document.StajBilgisi!, document.OkunanAlanlar);
+        hatalar = KuralDenetimi.Birlestir(hatalar, kuralBulgulari, ocr, uyusan);
         document.Hatalar = hatalar;
 
-        // 5) Uyuşmazlık ya da belgede boş alan varsa Hatalı/Eksik, yoksa Onaylandı
-        if (hatalar.Any(h => h.Tur is IssueTuru.Uyusmazlik or IssueTuru.BosAlan))
+        // 6) Uyuşmazlık, boş alan ya da kural ihlali varsa Hatalı/Eksik, yoksa Onaylandı (uyarılar engellemez)
+        if (hatalar.Any(h => h.Tur is IssueTuru.Uyusmazlik or IssueTuru.BosAlan or IssueTuru.FormatHatasi))
         {
             document.HataliOlarakIsaretle();
         }
@@ -104,9 +114,7 @@ public class BelgeIslemeService
             document.Onayla();
         }
 
-        // Final: burada IFieldValidator ve IBelgeKurali listeleri de çalıştırılacak (Bölüm 6)
-
-        // 6) Kaydet
+        // 7) Kaydet
         await _db.SaveChangesAsync();
     }
 }

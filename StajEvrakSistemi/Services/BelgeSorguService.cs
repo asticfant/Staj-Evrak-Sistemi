@@ -21,7 +21,8 @@ public class BelgeSorguService
     {
         IQueryable<Document> sorgu = _db.Documents
             .Include(d => d.Student)
-            .Include(d => d.StajBilgisi);
+            .Include(d => d.StajBilgisi)
+            .Include(d => d.Hatalar);
 
         if (filtre.Durum.HasValue)
         {
@@ -48,7 +49,82 @@ public class BelgeSorguService
             sorgu = sorgu.Where(d => d.YuklenmeTarihi < bitis);
         }
 
+        if (!string.IsNullOrWhiteSpace(filtre.AdSoyad))
+        {
+            var ad = filtre.AdSoyad.Trim();
+            sorgu = sorgu.Where(d => d.Student!.AdSoyad != null && d.Student.AdSoyad.Contains(ad));
+        }
+        if (filtre.DosyaTuru.HasValue)
+        {
+            sorgu = sorgu.Where(d => d.DosyaTuru == filtre.DosyaTuru.Value);
+        }
+        if (filtre.BulguTuru.HasValue)
+        {
+            var tur = filtre.BulguTuru.Value;
+            sorgu = sorgu.Where(d => d.Hatalar.Any(h => h.Tur == tur));
+        }
+        if (filtre.GoogleForm.HasValue)
+        {
+            sorgu = sorgu.Where(d => d.GoogleFormGonderildi == filtre.GoogleForm.Value);
+        }
+
         return await sorgu.OrderByDescending(d => d.YuklenmeTarihi).ToListAsync();
+    }
+
+    /// <summary>Ek-17 toplu üretimi için tamamlanan belgeler, okunan alanlarıyla birlikte.</summary>
+    public async Task<List<Document>> TamamlananlariAlanlariylaGetir()
+    {
+        return await _db.Documents
+            .Include(d => d.Student)
+            .Include(d => d.StajBilgisi)
+            .Include(d => d.OkunanAlanlar)
+            .Where(d => d.Durum == DocumentDurum.Tamamlandi)
+            .OrderBy(d => d.Student!.OgrenciNo)
+            .ToListAsync();
+    }
+
+    /// <summary>Filtreye uyan belgelerin özet istatistikleri (Rapor sayfası).</summary>
+    public async Task<RaporOzeti> RaporHazirla(BelgeFiltresi filtre)
+    {
+        var belgeler = await Listele(filtre);
+        var ids = belgeler.Select(b => b.Id).ToList();
+        var ocrIds = await _db.OkunanAlanlar
+            .Where(a => ids.Contains(a.DocumentId) && a.AlanAdi == Readers.Ek16Alanlari.OkumaYontemi && a.Deger == "OCR")
+            .Select(a => a.DocumentId)
+            .ToListAsync();
+
+        return new RaporOzeti
+        {
+            Toplam = belgeler.Count,
+            Durumlar = belgeler.GroupBy(b => b.Durum).ToDictionary(g => g.Key, g => g.Count()),
+            Bolumler = belgeler
+                .GroupBy(b => string.IsNullOrWhiteSpace(b.Student?.Bolum) ? "(bölüm yok)" : b.Student!.Bolum!)
+                .Select(g => new BolumSatiri(g.Key, g.Count(),
+                    g.Count(b => b.Durum == DocumentDurum.HataliEksik),
+                    g.Count(b => b.Durum == DocumentDurum.Onaylandi),
+                    g.Count(b => b.Durum == DocumentDurum.Tamamlandi)))
+                .OrderByDescending(s => s.Toplam)
+                .ToList(),
+            // Aynı belgede aynı alan birden çok kez sayılmasın diye belge sayısı
+            SikBulgular = belgeler
+                .SelectMany(b => b.Hatalar.Select(h => (h.AlanAdi, h.Tur, b.Id)).Distinct())
+                .Where(x => x.Tur != IssueTuru.Uyari)
+                .GroupBy(x => (x.AlanAdi, x.Tur))
+                .Select(g => new BulguSatiri(g.Key.AlanAdi, g.Key.Tur, g.Count()))
+                .OrderByDescending(s => s.BelgeSayisi)
+                .Take(10)
+                .ToList(),
+            DosyaTurleri = belgeler.GroupBy(b => b.DosyaTuru).ToDictionary(g => g.Key, g => g.Count()),
+            OcrIleOkunan = ocrIds.Distinct().Count(),
+            OnaydanSonraDegisen = belgeler.Count(b => b.OnaydanSonraDegisti),
+            GoogleFormGonderilen = belgeler.Count(b => b.GoogleFormGonderildi),
+            GoogleFormBasarisiz = belgeler.Count(b => b.Durum == DocumentDurum.Tamamlandi && !b.GoogleFormGonderildi),
+            GunlukYukleme = belgeler
+                .GroupBy(b => b.YuklenmeTarihi.ToLocalTime().Date)
+                .Select(g => new GunSatiri(g.Key, g.Count()))
+                .OrderBy(g => g.Gun)
+                .ToList()
+        };
     }
 
     public Task<List<Document>> TamamlananlariListele()

@@ -14,9 +14,12 @@ public class StudentController : Controller
     private readonly ProfilService _profil;
     private readonly DocumentService _belgeler;
     private readonly BelgeSorguService _sorgu;
+    private readonly GoogleFormIntegrationService _googleForm;
 
-    public StudentController(AuthService auth, ProfilService profil, DocumentService belgeler, BelgeSorguService sorgu)
+    public StudentController(AuthService auth, ProfilService profil, DocumentService belgeler, BelgeSorguService sorgu,
+        GoogleFormIntegrationService googleForm)
     {
+        _googleForm = googleForm;
         _auth = auth;
         _profil = profil;
         _belgeler = belgeler;
@@ -141,12 +144,34 @@ public class StudentController : Controller
         return View(detay);
     }
 
+    /// <summary>
+    /// Gereksinim 4.6: Google Form adresini kaydeder. Adres önce biçim olarak, sonra formun gerçekten
+    /// açıldığı (giriş istemediği) kontrol edilerek doğrulanır; geçersizse pop-up uyarı gösterilir.
+    /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public IActionResult GoogleFormUrlKaydet(string url)
+    public async Task<IActionResult> GoogleFormUrlKaydet(string? url)
     {
-        // Final kapsamı (Gereksinim 4.6): GoogleFormUrlValidator + Student.GoogleFormUrl
-        TempData["Mesaj"] = "Google Form entegrasyonu final aşamasında eklenecek.";
+        var ogrenci = await AktifOgrenci();
+
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            await _profil.GoogleFormUrlKaydet(ogrenci.Id, null);
+            TempData["Mesaj"] = "Google Form adresi silindi.";
+            return RedirectToAction(nameof(Profil));
+        }
+
+        var (gecerli, mesaj) = await _googleForm.UrlDogrulaAsync(url, HttpContext.RequestAborted);
+        if (!gecerli)
+        {
+            TempData["PopupBaslik"] = "Google Form adresi geçersiz";
+            TempData["Popup"] = mesaj;
+            TempData["GoogleFormUrl"] = url; // kutudaki yazı kaybolmasın
+            return RedirectToAction(nameof(Profil));
+        }
+
+        await _profil.GoogleFormUrlKaydet(ogrenci.Id, url.Trim());
+        TempData["Mesaj"] = "Google Form adresi kaydedildi. " + mesaj;
         return RedirectToAction(nameof(Profil));
     }
 

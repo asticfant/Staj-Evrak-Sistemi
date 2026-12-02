@@ -36,6 +36,25 @@ public class ComparisonService
         return Karsilastir(okunanAlanlar, alan => GirilenDeger(student, staj, alan), "girdiğiniz bilgi");
     }
 
+    /// <summary>
+    /// Belgede okunan değeri, öğrencinin girdiği değerle (yazım farkları yok sayılarak) aynı olan alanlar.
+    /// Taranmış belgede bu alanlarda çıkan biçim hataları (eksik virgül, "@" yerine "o") OCR kaynaklı sayılır.
+    /// </summary>
+    public HashSet<string> UyusanAlanlar(Student student, StajBilgisi staj, List<OkunanAlan> okunanAlanlar)
+    {
+        var sonuc = new HashSet<string>();
+        foreach (var alan in okunanAlanlar)
+        {
+            var beklenen = GirilenDeger(student, staj, alan.AlanAdi);
+            if (beklenen != null && !string.IsNullOrWhiteSpace(alan.Deger) &&
+                Normalize(alan.AlanAdi, beklenen) == Normalize(alan.AlanAdi, alan.Deger))
+            {
+                sonuc.Add(alan.AlanAdi);
+            }
+        }
+        return sonuc;
+    }
+
     public List<ValidationIssue> VeriSetiIleKarsilastir(List<OkunanAlan> okunanAlanlar)
     {
         // 1) Belgeden okunan öğrenci numarası
@@ -82,6 +101,7 @@ public class ComparisonService
     private List<ValidationIssue> Karsilastir(List<OkunanAlan> okunanAlanlar, Func<string, string?> beklenenGetir, string kaynakAdi)
     {
         var hatalar = new List<ValidationIssue>();
+        var ocr = okunanAlanlar.Any(a => a.AlanAdi == Ek16Alanlari.OkumaYontemi && a.Deger == "OCR");
 
         foreach (var alan in okunanAlanlar)
         {
@@ -104,7 +124,29 @@ public class ComparisonService
                 continue;
             }
 
-            if (Normalize(alan.AlanAdi, beklenen) != Normalize(alan.AlanAdi, alan.Deger))
+            var n1 = Normalize(alan.AlanAdi, beklenen);
+            var n2 = Normalize(alan.AlanAdi, alan.Deger);
+            if (n1 == n2)
+            {
+                continue;
+            }
+
+            // Taranmış belgede (OCR) serbest metin alanlarındaki 1-2 harflik farklar okuma hatası olabilir:
+            // belge reddedilmez, admin görsün diye uyarı yazılır. Kimlik no, tarih, sayı gibi alanlarda tolerans yok.
+            var fark = Levenshtein(n1, n2);
+            if (ocr && OcrToleransliAlanlar.Contains(alan.AlanAdi) && fark <= Math.Max(2, n1.Length / 8))
+            {
+                hatalar.Add(new ValidationIssue
+                {
+                    AlanAdi = alan.AlanAdi,
+                    GirilenDeger = beklenen,
+                    OkunanDeger = alan.Deger,
+                    Tur = IssueTuru.Uyari,
+                    Mesaj = $"Taranmış belgede {fark} karakter farkla okundu (OCR hatası olabilir), kontrol edin"
+                });
+                continue;
+            }
+
             {
                 hatalar.Add(new ValidationIssue
                 {
@@ -118,6 +160,31 @@ public class ComparisonService
         }
 
         return hatalar;
+    }
+
+    /// <summary>OCR okumasında küçük yazım farklarına izin verilen serbest metin alanları.</summary>
+    private static readonly HashSet<string> OcrToleransliAlanlar = new()
+    {
+        Ek16Alanlari.AdSoyad, Ek16Alanlari.Adres, Ek16Alanlari.Bolum, Ek16Alanlari.Email,
+        Ek16Alanlari.IsyeriAdi, Ek16Alanlari.IsyeriAdresi, Ek16Alanlari.IsyeriEmail
+    };
+
+    /// <summary>İki metin arasındaki en az harf ekleme/silme/değiştirme sayısı (düzenleme mesafesi).</summary>
+    public static int Levenshtein(string a, string b)
+    {
+        var onceki = Enumerable.Range(0, b.Length + 1).ToArray();
+        for (var i = 1; i <= a.Length; i++)
+        {
+            var simdiki = new int[b.Length + 1];
+            simdiki[0] = i;
+            for (var j = 1; j <= b.Length; j++)
+            {
+                var maliyet = a[i - 1] == b[j - 1] ? 0 : 1;
+                simdiki[j] = Math.Min(Math.Min(simdiki[j - 1] + 1, onceki[j] + 1), onceki[j - 1] + maliyet);
+            }
+            onceki = simdiki;
+        }
+        return onceki[b.Length];
     }
 
     private string? GirilenDeger(Student student, StajBilgisi staj, string alanAdi)
@@ -222,7 +289,8 @@ public class ComparisonService
 
             case Ek16Alanlari.Adres:
             case Ek16Alanlari.IsyeriAdresi:
-                // "Mah.," / "Mah," ve "No:5" / "No: 5" gibi yazım farkları önemsiz
+            case Ek16Alanlari.IsyeriAdi:
+                // "Mah.," / "Mah," ve "No:5" / "No: 5", "A.Ş." / "AŞ" gibi yazım farkları önemsiz
                 return Regex.Replace(Metin(deger), @"[^\p{L}\p{N}]+", " ").Trim();
 
             default:

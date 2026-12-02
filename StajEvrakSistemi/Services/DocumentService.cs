@@ -29,12 +29,14 @@ public class DocumentService
     private readonly AppDbContext _db;
     private readonly BelgeIslemeService _isleme;
     private readonly IWebHostEnvironment _env;
+    private readonly GoogleFormIntegrationService _googleForm;
 
-    public DocumentService(AppDbContext db, BelgeIslemeService isleme, IWebHostEnvironment env)
+    public DocumentService(AppDbContext db, BelgeIslemeService isleme, IWebHostEnvironment env, GoogleFormIntegrationService googleForm)
     {
         _db = db;
         _isleme = isleme;
         _env = env;
+        _googleForm = googleForm;
     }
 
     /// <summary>
@@ -189,14 +191,71 @@ public class DocumentService
         };
     }
 
-    /// <summary>Admin onaylanmış belgeyi tamamlar.</summary>
-    public async Task Tamamla(int documentId, Admin yapan)
+    /// <summary>
+    /// Admin onaylanmış belgeyi tamamlar (2. onay). Ardından öğrencinin girdiği Google Form'a bilgiler gönderilir
+    /// (Gereksinim 4.6). Gönderim başarısız olsa da belge Tamamlandı kalır; sonuç belgeye yazılır, admin tekrar deneyebilir.
+    /// </summary>
+    public async Task<string> Tamamla(int documentId, Admin yapan)
     {
         var belge = await BelgeyiGetir(documentId);
         belge.Tamamla(); // Onaylandı değilse Document hata fırlatır
         await _db.SaveChangesAsync();
 
-        // Final: Google Form'a gönderim (IGoogleFormService)
+        var form = await GoogleFormaGonder(belge);
+        return "Belge tamamlandı. " + form;
+    }
+
+    /// <summary>Tamamlanmış belgenin bilgilerini Google Form'a (yeniden) gönderir.</summary>
+    public async Task<string> GoogleFormaGonder(int documentId)
+    {
+        var belge = await BelgeyiGetir(documentId);
+        if (belge.Durum != DocumentDurum.Tamamlandi)
+        {
+            throw new InvalidOperationException("Sadece tamamlanmış belge Google Form'a gönderilir.");
+        }
+        return await GoogleFormaGonder(belge);
+    }
+
+    private async Task<string> GoogleFormaGonder(Document belge)
+    {
+        var url = belge.Student?.GoogleFormUrl;
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            belge.GoogleFormSonucuKaydet(false, "Öğrenci Google Form adresi girmemiş");
+            await _db.SaveChangesAsync();
+            return "Öğrenci Google Form adresi girmediği için form gönderilmedi.";
+        }
+
+        var sonuc = await _googleForm.GonderAsync(url, BasvuruOlustur(belge));
+        belge.GoogleFormSonucuKaydet(sonuc.Basarili, sonuc.Mesaj);
+        await _db.SaveChangesAsync();
+        return sonuc.Mesaj;
+    }
+
+    /// <summary>Forma gidecek bilgiler: belgeden okunan değer öncelikli, yoksa profil / staj formu.</summary>
+    public static StajBasvuru BasvuruOlustur(Document belge)
+    {
+        var o = belge.Student!;
+        var s = belge.StajBilgisi;
+        string? Okunan(string alan) =>
+            belge.OkunanAlanlar.FirstOrDefault(a => a.AlanAdi == alan)?.Deger is { Length: > 0 } d ? d : null;
+
+        return new StajBasvuru
+        {
+            AdSoyad = o.AdSoyad ?? string.Empty,
+            OgrenciNo = o.OgrenciNo ?? string.Empty,
+            TcKimlikNo = o.TcKimlikNo ?? string.Empty,
+            Uyruk = o.Uyruk,
+            DogumTarihi = o.DogumTarihi,
+            Bolum = o.Bolum,
+            Email = o.Email,
+            Telefon = o.Telefon,
+            IsyeriAdi = s?.IsyeriAdi ?? Okunan(Readers.Ek16Alanlari.IsyeriAdi),
+            OgretimYili = s?.Ek16TeslimYili ?? Okunan(Readers.Ek16Alanlari.Ek16TeslimYili),
+            StajBaslangic = s?.StajBaslangic ?? DateTime.MinValue,
+            StajBitis = s?.StajBitis ?? DateTime.MinValue,
+            StajGunSayisi = int.TryParse(Okunan(Readers.Ek16Alanlari.StajGunSayisi), out var gun) ? gun : 0
+        };
     }
 
     /// <summary>Admin'in elle durum değiştirmesi (Tamamlandı belgeler dahil).</summary>
@@ -319,8 +378,12 @@ public class DocumentService
 
     private async Task<Document> BelgeyiGetir(int documentId)
     {
-        return await _db.Documents.FindAsync(documentId)
-            ?? throw new KeyNotFoundException("Belge bulunamadı.");
+        return await _db.Documents
+                   .Include(d => d.Student)
+                   .Include(d => d.StajBilgisi)
+                   .Include(d => d.OkunanAlanlar)
+                   .FirstOrDefaultAsync(d => d.Id == documentId)
+               ?? throw new KeyNotFoundException("Belge bulunamadı.");
     }
 
     private static YuklemeSonucu Hata(string mesaj)

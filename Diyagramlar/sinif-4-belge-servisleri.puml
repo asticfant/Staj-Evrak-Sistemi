@@ -1,5 +1,5 @@
 @startuml sinif-4-belge-servisleri
-title Sınıf Diyagramı 4 – Belge Servisleri, Sorgular ve Final Çıktıları
+title Sınıf Diyagramı 4 – Belge Servisleri, Raporlar, Ek-17 ve Google Form
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
 hide <<ref>> members
@@ -15,7 +15,10 @@ package "Services" {
   class DocumentService {
     + BelgeYukle(dosya, staj : StajBilgisi, student : Student) : YuklemeSonucu
     + StajBilgisiDuzelt(documentId : int, staj : StajBilgisi, student : Student) : YuklemeSonucu
-    + Tamamla(documentId : int, yapan : Admin)
+    + BelgeDegistir(documentId : int, dosya, neden : string, student : Student) : YuklemeSonucu
+    + Tamamla(documentId : int, yapan : Admin) : string
+    + GoogleFormaGonder(documentId : int) : string
+    + {static} BasvuruOlustur(belge : Document) : StajBasvuru
     + DurumGuncelle(documentId : int, yeniDurum : DocumentDurum, yapan : User)
     + Sil(documentId : int, yapan : User)
     - UzantiGecerliMi(dosyaAdi : string) : bool
@@ -27,13 +30,27 @@ package "Services" {
     + TamamlananlariListele() : List<Document>
     + OgrencininBelgeleri(studentId : int) : List<Document>
     + DetayGetir(documentId : int) : BelgeDetay
+    + TamamlananlariAlanlariylaGetir() : List<Document>
+    + RaporHazirla(filtre : BelgeFiltresi) : RaporOzeti
   }
-  class Ek17Generator <<planlanan>> {
-    + Olustur(document : Document) : string
+  class Ek17Generator {
+    + Olustur(belge : Document) : byte[]
+    + TopluOlustur(belgeler) : byte[]
+    + {static} Degerler(belge : Document) : Dictionary<string,string>
+    + {static} IlBul(adres : string) : string
   }
-  interface IGoogleFormService <<planlanan>> {
-    + Gonder(url : string, alanlar : List<OkunanAlan>)
+  class GoogleFormIntegrationService {
+    + {static} UrlGecerliMi(url, out formResponseUrl, out hata) : bool
+    + UrlDogrulaAsync(url) : (bool, string)
+    + SorulariOkuAsync(url) : List<FormSorusu>
+    + GonderAsync(url, basvuru : StajBasvuru) : FormGonderimSonucu
+    - PostAsync(url, alanlar) : FormGonderimSonucu
   }
+  class RaporCsv <<static>> {
+    + {static} Olustur(belgeler) : byte[]
+  }
+  class StajBasvuru
+  class FormGonderimSonucu
 }
 
 package "Sonuc Nesneleri" {
@@ -48,6 +65,18 @@ package "Sonuc Nesneleri" {
     + Bolum : string
     + BaslangicTarihi : DateTime?
     + BitisTarihi : DateTime?
+    + AdSoyad : string
+    + DosyaTuru : DosyaTuru?
+    + BulguTuru : IssueTuru?
+    + GoogleForm : bool?
+  }
+  class RaporOzeti {
+    + Toplam : int
+    + Durumlar : Dictionary
+    + Bolumler : List<BolumSatiri>
+    + SikBulgular : List<BulguSatiri>
+    + OcrIleOkunan : int
+    + GoogleFormGonderilen : int
   }
   class BelgeDetay {
     + Belge : Document
@@ -60,7 +89,10 @@ package "Sonuc Nesneleri" {
 
 DocumentService ..> YuklemeSonucu
 DocumentService ..> BelgeIslemeService : yükleme / düzeltme sonrası Isle()
-DocumentService ..> IGoogleFormService : Tamamla() sonrası
+DocumentService ..> GoogleFormIntegrationService : Tamamla() sonrası
+GoogleFormIntegrationService ..> StajBasvuru
+GoogleFormIntegrationService ..> FormGonderimSonucu
+BelgeSorguService ..> RaporOzeti
 DocumentService ..> Document
 DocumentService ..> StajBilgisi
 
@@ -71,9 +103,14 @@ BelgeSorguService ..> ComparisonService : admin detayı için\nVeriSetiIleKarsil
 
 Ek17Generator ..> Document
 
-note bottom of DocumentService
-  Vize kontrolleri (hocanın cevabı):
-  sadece dosya formatı, uzantı,
-  dosya imzası ve boyut.
+note bottom of GoogleFormIntegrationService
+  OAuth yok: viewform sayfasındaki FB_PUBLIC_LOAD_DATA_
+  okunup soru başlıkları entry ID'lerine eşlenir,
+  formResponse adresine HTTP POST yapılır.
+end note
+
+note bottom of Ek17Generator
+  Şablon: Sablonlar/Ek17_StajSicilFisi.docx
+  {{AD_SOYAD}} gibi yer tutucular doldurulur.
 end note
 @enduml

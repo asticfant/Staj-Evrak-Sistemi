@@ -41,6 +41,15 @@ namespace StajEvrakSistemi.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("GoogleFormDurumu")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("GoogleFormGonderildi")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("GoogleFormTarihi")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("OnaydanSonraDegisti")
                         .HasColumnType("INTEGER");
 

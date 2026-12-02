@@ -1,0 +1,26 @@
+@*
+    Ortak uyarı penceresi (Bootstrap modal). İki şekilde açılır:
+     - Sunucu: controller TempData["Popup"] yazarsa sayfa açılınca kendiliğinden gösterilir.
+     - Tarayıcı: site.js popupGoster(baslik, mesaj) ile (örn. geçersiz Google Form adresi).
+*@
+@{
+    var sunucuMesaji = TempData["Popup"] as string;
+    var baslik = TempData["PopupBaslik"] as string ?? "Uyarı";
+}
+<div class="modal fade" id="popupUyari" tabindex="-1" aria-labelledby="popupBaslik" aria-hidden="true"
+     data-otomatik="@(string.IsNullOrWhiteSpace(sunucuMesaji) ? "0" : "1")">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="popupBaslik" data-popup-baslik>
+                    <i class="bi bi-exclamation-triangle text-warning me-1" aria-hidden="true"></i>@baslik
+                </h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body" data-popup-mesaj>@sunucuMesaji</div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Tamam</button>
+            </div>
+        </div>
+    </div>
+</div>

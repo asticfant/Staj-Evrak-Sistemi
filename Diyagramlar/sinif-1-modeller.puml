@@ -81,12 +81,16 @@ package "Models" {
     + SonDegisiklikTarihi : DateTime? {readOnly}
     + DegisiklikNedeni : string? {readOnly}
     + OnaydanSonraDegisti : bool {readOnly}
+    + GoogleFormGonderildi : bool {readOnly}
+    + GoogleFormDurumu : string? {readOnly}
+    + GoogleFormTarihi : DateTime? {readOnly}
     + IncelemeyeAl()
     + HataliOlarakIsaretle()
     + Onayla()
     + Tamamla()
     + YenidenKontrolEt()
     + DosyaDegistir(yeniYol : string, yeniTur : DosyaTuru, neden : string)
+    + GoogleFormSonucuKaydet(basarili : bool, mesaj : string)
     + DegistirilebilirMi(rol : UserRole) : bool
     + DurumAta(yeni : DocumentDurum, yapanRol : UserRole)
     - DurumDegistir(yeni : DocumentDurum)

@@ -7,11 +7,25 @@ Programlama Laboratuvarı III – 2026-2027 Güz dönemi projesi.
 ## Teknolojiler
 - ASP.NET Core MVC (.NET 10)
 - Entity Framework Core + SQLite
-- BCrypt (şifre hash), ClosedXML (Excel), PdfPig (PDF okuma), DocumentFormat.OpenXml (finalde Ek-17 üretimi)
+- BCrypt (şifre hash), ClosedXML (Excel), PdfPig (PDF okuma), Tesseract 5 (taranmış belge için OCR, Türkçe model `tessdata/tur.traineddata`)
+
+## Özellikler
+| Gereksinim | Nerede |
+|---|---|
+| Ek-16 okuma: Word, PDF, taranmış JPEG/PNG/PDF (OCR) | `Readers/` – `DocxReader`, `PdfReader`, `OcrReader` → `Ek16FormCozumleyici` |
+| Belge ↔ form ↔ veri seti karşılaştırması | `Services/ComparisonService` |
+| 6.1–6.5 kuralları (adres/telefon/e-posta, kimlik, tarihler ve staj günü, onay/imza/kaşe, mühendis sayısı) | `Services/BelgeKurallari.cs`, resmi tatiller `appsettings.json` |
+| Google Form: adres kontrolü (pop-up), Tamamlandı olunca otomatik gönderim | `Services/GoogleFormService.cs`, Profil sayfası |
+| Ek-17 (Staj Sicil Fişi) üretimi, tek tek ya da toplu ZIP | `Services/Ek17Generator.cs`, şablon `Sablonlar/` |
+| Admin raporları, filtreleme, CSV | `Admin/Raporlar`, `Admin/Belgeler` |
+| Belge değiştirme (şifre ile) + 2. onay (admin) | Öğrenci rapor sayfası, admin belge detayı |
+| Admin hesabı oluşturma | `Admin/Yoneticiler` |
 
 ## Çalıştırma
 1. Projeyi Visual Studio ile aç (`StajEvrakSistemi/StajEvrakSistemi.slnx`).
-2. Çalıştır (F5). Veritabanı (`stajevrak.db`) ilk açılışta kendiliğinden oluşur.
+2. Çalıştır (F5). Veritabanı (`stajevrak.db`) ilk açılışta kendiliğinden oluşur ve güncellenir.
+   NuGet paketleri ilk derlemede indirilir. OCR (Tesseract) Windows'ta Visual C++ 2015-2022 x64 çalışma
+   zamanını ister; Visual Studio kuruluysa zaten vardır.
 3. Varsayılan admin: `admin` / `Admin123!`
 
 ### Migration kuralı
@@ -32,17 +46,20 @@ Belgeler `Araclar/ek16_uret/` altındaki Python betikleriyle yeniden üretilebil
 ### Sunum için demo senaryosu
 1. Admin (`admin` / `Admin123!`) → **Veri seti** → `OgrenciVeriSeti.xlsx` yükle (40 eklendi).
 2. Admin → **Yöneticiler** → yeni admin hesabı aç (kendi şifreni tekrar girerek). Kayıt sayfası sadece öğrenci açar.
-3. Öğrenci olarak kayıt ol; profili Excel'deki 1. satırla doldur (Ahmet Yılmaz, 15263478916, T.C., 230000001, 01.01.2001,
-   Yazılım Mühendisliği, +90 530 111 22 33, sağlık: "2- Anne-Baba üzerinden...", önceki staj 20,
-   adres: Cumhuriyet Mah., İnönü Cad., Bina No: 1, Daire No: 1, İzmit/Kocaeli).
-4. `Ek16_01_Ahmet_Yilmaz.pdf` yükle; staj formu: öğretim yılı 2026-2027 Bahar, 05.07.2027–13.08.2027, Pzt–Cum,
+3. Öğrenci olarak kayıt ol (e-posta `ahmet.yilmaz@ogr.kou.edu.tr`); profili Excel'deki 1. satırla doldur
+   (Ahmet Yılmaz, 15263478916, T.C., 230000001, 01.01.2001, Yazılım Mühendisliği, +90 530 111 22 33,
+   sağlık: "2- Anne-Baba üzerinden...", önceki staj 20, adres: Cumhuriyet Mah., İnönü Cad., Bina No: 1, Daire No: 1, İzmit/Kocaeli).
+4. Profilde **Google Form adresi**: önce bozuk bir adres yaz → pop-up uyarı; sonra gerçek formun `…/viewform` adresi.
+5. `Ek16_01_Ahmet_Yilmaz.pdf` yükle; staj formu: öğretim yılı 2026-2027 Bahar, 05.07.2027–13.08.2027, Pzt–Cum,
    Marmara Yazılım A.Ş. bilgileri, mühendis sayısı **4** (bilerek yanlış) → **Hatalı/Eksik**.
-5. Staj bilgisini düzelt, mühendis sayısı 8 → **Onaylandı** (sistem onayı = 1. onay).
-6. Rapor sayfasında **Belgeyi değiştir**: `Ek16_01_Ahmet_Yilmaz.docx` seç, neden yaz, şifreyi gir → belge yeniden kontrol edilir.
-   Admin detayında "onaylanmışken değiştirildi" uyarısı görünür.
-7. Admin → belge detayı → **Onayla ve tamamla** (2. onay) → Tamamlananlar. Öğrenci artık dosyayı değiştiremez.
-8. Aynı öğrenciyle `Ek16_09_Cem_Arslan.pdf` yükle → uyuşmazlıklar; admin detayında veri setindeki "Cem Arslan" kaydıyla farklar.
-9. Güvenlik: adı `.pdf` yapılmış `.txt` dosyası reddedilir; öğrenci `/Admin/Belgeler` açınca 403; 5 yanlış şifrede hesap kilitlenir.
+6. Staj bilgisini düzelt, mühendis sayısı 8 → **Onaylandı** (sistem onayı = 1. onay).
+7. **Belgeyi değiştir**: `Taranmis/Ek16_01_Ahmet_Yilmaz_tarama.jpg` seç, şifreyi gir → OCR ile okunur, yine Onaylandı.
+   Admin detayında "onaylanmışken değiştirildi" ve "OCR ile okundu" görünür.
+8. Admin → belge detayı → **Onayla ve tamamla** (2. onay) → bilgiler Google Form'a gönderilir; **Ek-17 indir**.
+9. Kural örnekleri: `Ek16_09_Cem_Arslan.pdf` (öğretim yılı, staj günü 25 ≠ 29), `Ek16_06_Mevlut_Alp_Kilinc.pdf`
+   (onaylar dolu), `Ek16_08_Burak_Yildiz.pdf` (kaşe yok), `Ek16_02_Fatma_Demir.pdf` (5'ten az mühendis uyarısı).
+10. Admin → **Raporlar**: durum, bölüm, en sık hatalar; **Belgeler** → filtrele → CSV.
+11. Güvenlik: adı `.pdf` yapılmış `.txt` dosyası reddedilir; öğrenci `/Admin/Belgeler` açınca 403; 5 yanlış şifrede hesap kilitlenir.
 
 ## Sayfalar
 | Rol | Sayfa | Adres |
@@ -54,6 +71,8 @@ Belgeler `Araclar/ek16_uret/` altındaki Python betikleriyle yeniden üretilebil
 | Admin | Belgeler (filtreli), Tamamlananlar, belge detayı | `/Admin/Belgeler`, `/Admin/Tamamlananlar`, `/Admin/BelgeDetay?documentId=..` |
 | Admin | Test veri seti yükleme | `/Admin/VeriSetiYukle` |
 | Admin | Yöneticiler (admin hesabı oluşturma) | `/Admin/Yoneticiler` |
+| Admin | Raporlar, belge listesini CSV'ye aktarma | `/Admin/Raporlar`, `/Admin/BelgelerCsv` |
+| Admin | Ek-17 (tek / toplu), Google Form'a tekrar gönderme | `/Admin/Ek17?documentId=..`, `/Admin/Ek17Toplu` |
 
 Tasarım `wwwroot/css/site.css` (Bootstrap üzerine), tarayıcı tarafı kontroller `wwwroot/js/site.js`.
 Yazı tipleri (IBM Plex) ve Bootstrap Icons `wwwroot/lib` içinde; internet olmadan da çalışır.
@@ -63,8 +82,10 @@ Yazı tipleri (IBM Plex) ve Bootstrap Icons `wwwroot/lib` içinde; internet olma
 |---|---|
 | `Models` | Veritabanı sınıfları ve enumlar |
 | `Data` | `AppDbContext`, `DbSeeder` |
-| `Services` | İş mantığı (giriş, belge, karşılaştırma, veri seti) |
-| `Readers` | Belge okuyucular: Word ve PDF'ten tabloları çıkarır, `Ek16FormCozumleyici` alanlara çevirir (finalde OCR) |
+| `Services` | İş mantığı (giriş, belge, karşılaştırma, Bölüm 6 kuralları, veri seti, rapor, Ek-17, Google Form) |
+| `Readers` | Belge okuyucular: Word, PDF ve OCR (taranmış belge) tabloları çıkarır, `Ek16FormCozumleyici` alanlara çevirir |
+| `Sablonlar` | Ek-17 (Staj Sicil Fişi) Word şablonu |
+| `tessdata` | OCR Türkçe dil modeli |
 | `Validators` | Alan biçim kuralları (TC / yabancı kimlik, telefon, e-posta, adres) |
 | `Dtos` | Form ve sonuç nesneleri |
 | `Controllers` / `Views` | Sayfalar |

@@ -4,8 +4,8 @@
     var belge = Model.Belge;
     var staj = Model.StajBilgisi ?? belge.StajBilgisi;
 
-    var uyusmazliklar = Model.Hatalar.Where(h => h.Tur == IssueTuru.Uyusmazlik).ToList();
-    var digerSorunlar = Model.Hatalar.Where(h => h.Tur != IssueTuru.Uyusmazlik).ToList();
+    var uyusmazliklar = Model.Hatalar.Where(h => h.Tur is IssueTuru.Uyusmazlik or IssueTuru.BosAlan or IssueTuru.FormatHatasi).ToList();
+    var digerSorunlar = Model.Hatalar.Where(h => h.Tur is not (IssueTuru.Uyusmazlik or IssueTuru.BosAlan or IssueTuru.FormatHatasi)).ToList();
 
     // Büyük mühür: belgenin şu anki durumu
     var (muhurMetni, muhurSinifi) = belge.Durum switch
@@ -65,7 +65,7 @@
         {
             <div class="sonuc-kutusu sonuc-kotu mb-3">
                 <i class="bi bi-x-circle" aria-hidden="true"></i>
-                <p>@uyusmazliklar.Count alanda belgedeki bilgi girdiğinden farklı. Belge mi yanlış, girdiğin mi, kontrol et.</p>
+                <p>@uyusmazliklar.Count sorun bulundu: belgedeki bilgi girdiğinden farklı, boş ya da kurallara uymuyor. Belge mi yanlış, girdiğin mi, kontrol et.</p>
             </div>
         }
 
@@ -74,25 +74,29 @@
                 <thead>
                     <tr>
                         <th>Alan</th>
+                        <th>Tür</th>
                         <th>Girdiğin</th>
                         <th>Belgede okunan</th>
                         <th>Açıklama</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var h in Model.Hatalar)
+                    @foreach (var h in Model.Hatalar.OrderBy(h => h.Tur == IssueTuru.Uyari))
                     {
                         var satirSinifi = h.Tur switch
                         {
                             IssueTuru.Uyusmazlik => "satir-uyusmazlik",
                             IssueTuru.BosAlan => "satir-uyusmazlik",
+                            IssueTuru.FormatHatasi => "satir-uyusmazlik",
                             IssueTuru.Okunamadi => "satir-okunamadi",
                             _ => ""
                         };
                         <tr class="@satirSinifi">
                             <td class="fw-medium"><partial name="_AlanAdi" model="h.AlanAdi" /></td>
+                            <td><partial name="_BulguTuru" model="h.Tur" /></td>
                             <td class="text-nowrap">
-                                @if (string.IsNullOrWhiteSpace(h.GirilenDeger)) { <span class="deger-bos">boş</span> }
+                                @if (h.GirilenDeger is null) { <span class="text-secondary">–</span> }
+                                else if (string.IsNullOrWhiteSpace(h.GirilenDeger)) { <span class="deger-bos">boş</span> }
                                 else { <span class="deger-girilen">@h.GirilenDeger</span> }
                             </td>
                             <td class="text-nowrap">
@@ -116,6 +120,16 @@
             <a class="btn btn-outline-primary" asp-action="EvrakYukle">Yeni belge yükle</a>
             <a class="btn btn-primary" asp-action="StajBilgisiDuzelt" asp-route-documentId="@belge.Id">Staj bilgilerini düzelt</a>
         </div>
+    }
+
+    @if (belge.Durum == DocumentDurum.Tamamlandi && belge.GoogleFormTarihi is not null)
+    {
+        <p class="small mt-3 mb-0">
+            <i class="bi bi-send me-1" aria-hidden="true"></i>
+            Google Form: <strong>@(belge.GoogleFormGonderildi ? "bilgilerin forma gönderildi" : "gönderilemedi")</strong>
+            (@belge.GoogleFormTarihi?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")).
+            @if (!belge.GoogleFormGonderildi) { <span class="text-secondary">@belge.GoogleFormDurumu</span> }
+        </p>
     }
 
     @if (belge.Durum == DocumentDurum.Onaylandi)

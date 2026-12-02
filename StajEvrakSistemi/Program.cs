@@ -35,11 +35,31 @@ builder.Services.AddScoped<BelgeSorguService>();
 builder.Services.AddScoped<BelgeIslemeService>();
 builder.Services.AddScoped<ComparisonService>();
 builder.Services.AddScoped<DatasetImportService>();
+builder.Services.AddScoped<Ek17Generator>();
 
-// --- Belge okuyucular ---
+// --- Belge okuyucular (taranmış belgeler için OCR: Tesseract motoru bir kez yüklenir) ---
+builder.Services.AddSingleton<IOcrMotoru, TesseractOcrMotoru>();
+builder.Services.AddScoped<OcrReader>();
 builder.Services.AddScoped<DocxReader>();
 builder.Services.AddScoped<PdfReader>();
 builder.Services.AddScoped<OkuyucuSecici>();
+
+// --- Bölüm 6 kuralları: her kural ayrı sınıf, KuralDenetimi hepsini IEnumerable<IBelgeKurali> olarak alır ---
+builder.Services.AddSingleton<ResmiTatilTakvimi>();
+builder.Services.AddScoped<IBelgeKurali, ZorunluAlanKurali>();
+builder.Services.AddScoped<IBelgeKurali, IletisimKurali>();
+builder.Services.AddScoped<IBelgeKurali, KimlikKurali>();
+builder.Services.AddScoped<IBelgeKurali, TarihKurali>();
+builder.Services.AddScoped<IBelgeKurali, OnayKurali>();
+builder.Services.AddScoped<IBelgeKurali, MuhendisKurali>();
+builder.Services.AddScoped<KuralDenetimi>();
+
+// --- Google Form (OAuth yok: formun kendi yanıt adresine HTTP POST) ---
+builder.Services.AddHttpClient<GoogleFormIntegrationService>(c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(15);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 StajEvrakSistemi");
+});
 
 var app = builder.Build();
 

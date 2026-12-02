@@ -48,6 +48,10 @@ public static class Ek16Alanlari
     public const string IsverenTelefon = "IsverenTelefon";
     public const string IsverenImzaKase = "IsverenImzaKase";   // dolu olmalı (6.4)
 
+    // ---- Okuma bilgisi (formda yok) ----
+    /// <summary>"Metin" (Word / metin içeren PDF) ya da "OCR" (taranmış belge).</summary>
+    public const string OkumaYontemi = "OkumaYontemi";
+
     // ---- 4) ONAYLAR ----  (ikisi de BOŞ olmalı, 6.4)
     public const string OgrenciOnayi = "OgrenciOnayi";
     public const string DanismanOnayi = "DanismanOnayi";

@@ -83,7 +83,14 @@
         </div>
 
         <div class="kagit">
-            <h2 class="kagit-baslik">Form ile belge arasındaki farklar</h2>
+            <h2 class="kagit-baslik">Kontrol sonuçları</h2>
+            <p class="text-secondary small">
+                Form ile belge karşılaştırması ve Bölüm 6 kuralları (biçim, kimlik, tarihler, onay/imza, mühendis sayısı).
+                @if (Model.OkunanAlanlar.Any(a => a.AlanAdi == "OkumaYontemi" && a.Deger == "OCR"))
+                {
+                    <strong>Belge taranmış; OCR ile okundu.</strong>
+                }
+            </p>
             @if (Model.Hatalar.Count == 0)
             {
                 <p class="text-secondary mb-0">Fark bulunmadı.</p>
@@ -92,12 +99,13 @@
             {
                 <div class="table-responsive">
                     <table class="table align-middle">
-                        <thead><tr><th>Alan</th><th>Öğrencinin girdiği</th><th>Belgede okunan</th><th>Açıklama</th></tr></thead>
+                        <thead><tr><th>Alan</th><th>Tür</th><th>Öğrencinin girdiği</th><th>Belgede okunan</th><th>Açıklama</th></tr></thead>
                         <tbody>
-                            @foreach (var h in Model.Hatalar)
+                            @foreach (var h in Model.Hatalar.OrderBy(h => h.Tur == IssueTuru.Uyari))
                             {
-                                <tr class="@(h.Tur == IssueTuru.Uyusmazlik ? "satir-uyusmazlik" : h.Tur == IssueTuru.Okunamadi ? "satir-okunamadi" : "")">
+                                <tr class="@(h.Tur is IssueTuru.Uyusmazlik or IssueTuru.BosAlan or IssueTuru.FormatHatasi ? "satir-uyusmazlik" : h.Tur == IssueTuru.Okunamadi ? "satir-okunamadi" : "")">
                                     <td class="fw-medium"><partial name="_AlanAdi" model="h.AlanAdi" /></td>
+                                    <td><partial name="_BulguTuru" model="h.Tur" /></td>
                                     <td class="text-nowrap">@(string.IsNullOrWhiteSpace(h.GirilenDeger) ? "–" : h.GirilenDeger)</td>
                                     <td class="text-nowrap">@(string.IsNullOrWhiteSpace(h.OkunanDeger) ? "–" : h.OkunanDeger)</td>
                                     <td>@h.Mesaj</td>
@@ -191,9 +199,44 @@
             </form>
 
             <div class="islem">
-                <h3>Ek-17</h3>
-                <p>Tamamlanan belgeden Ek-17 üretimi final aşamasında eklenecek.</p>
-                <button type="button" class="btn btn-outline-primary w-100" disabled>Ek-17 oluştur</button>
+                <h3>Ek-17 (Staj Sicil Fişi)</h3>
+                @if (belge.Durum == DocumentDurum.Tamamlandi)
+                {
+                    <p>Ek-16'dan okunan bilgilerle doldurulmuş Word dosyası. Değerlendirme bölümünü işveren doldurur.</p>
+                    <a class="btn btn-outline-primary w-100" asp-action="Ek17" asp-route-documentId="@belge.Id">
+                        <i class="bi bi-file-earmark-word me-1"></i>Ek-17 indir
+                    </a>
+                }
+                else
+                {
+                    <p>Belge tamamlanınca üretilebilir.</p>
+                    <button type="button" class="btn btn-outline-primary w-100" disabled>Ek-17 indir</button>
+                }
+            </div>
+
+            <div class="islem">
+                <h3>Google Form</h3>
+                @if (belge.GoogleFormTarihi is null)
+                {
+                    <p>Belge tamamlanınca öğrencinin girdiği forma otomatik gönderilir.
+                       @(string.IsNullOrWhiteSpace(ogrenci?.GoogleFormUrl) ? "Öğrenci henüz form adresi girmedi." : "")</p>
+                }
+                else
+                {
+                    <p>
+                        <span class="badge @(belge.GoogleFormGonderildi ? "text-bg-success" : "text-bg-warning")">
+                            @(belge.GoogleFormGonderildi ? "Gönderildi" : "Gönderilemedi")
+                        </span>
+                        @belge.GoogleFormTarihi?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")<br />
+                        <span class="small text-secondary">@belge.GoogleFormDurumu</span>
+                    </p>
+                }
+                @if (belge.Durum == DocumentDurum.Tamamlandi)
+                {
+                    <form asp-action="GoogleFormGonder" asp-route-documentId="@belge.Id" method="post">
+                        <button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-send me-1"></i>Forma tekrar gönder</button>
+                    </form>
+                }
             </div>
 
             <div class="islem">

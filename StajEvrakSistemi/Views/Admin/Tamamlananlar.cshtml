@@ -10,4 +10,13 @@
 
 <partial name="_Sekmeler" />
 
+@if (Model.Count > 0)
+{
+    <div class="d-flex justify-content-end mb-3">
+        <a class="btn btn-outline-primary" asp-action="Ek17Toplu">
+            <i class="bi bi-file-earmark-zip me-1"></i>Hepsinin Ek-17'sini indir (ZIP)
+        </a>
+    </div>
+}
+
 <partial name="_BelgeTablosu" model="Model" />

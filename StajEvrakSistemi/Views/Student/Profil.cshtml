@@ -114,4 +114,29 @@
             <button type="submit" class="btn btn-primary">Profili kaydet</button>
         </div>
     </form>
+
+    @* Gereksinim 4.6: belge Tamamlandı olunca bilgiler bu forma otomatik gönderilir *@
+    <form asp-action="GoogleFormUrlKaydet" method="post" class="kagit mt-4" novalidate>
+        <section class="form-bolumu">
+            <div>
+                <h2>Staj evrakı teslim formu</h2>
+                <p>Danışmanının paylaştığı Google Form bağlantısını yapıştır. Belgen tamamlandığında bilgilerin bu forma otomatik gönderilir.</p>
+            </div>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label" for="googleFormUrl">Google Form adresi</label>
+                    <input id="googleFormUrl" name="url" type="url" class="form-control" data-google-form
+                           value="@(TempData["GoogleFormUrl"] as string ?? Model.GoogleFormUrl)"
+                           placeholder="https://docs.google.com/forms/d/e/…/viewform" />
+                    <div class="form-text">
+                        Formdaki "Gönder" düğmesi → bağlantı simgesi. Formda "oturum açma gerekir" ayarı kapalı olmalı.
+                        Boş bırakıp kaydedersen adres silinir.
+                    </div>
+                </div>
+            </div>
+        </section>
+        <div class="form-alt">
+            <button type="submit" class="btn btn-outline-primary"><i class="bi bi-link-45deg me-1"></i>Adresi kontrol et ve kaydet</button>
+        </div>
+    </form>
 </div>

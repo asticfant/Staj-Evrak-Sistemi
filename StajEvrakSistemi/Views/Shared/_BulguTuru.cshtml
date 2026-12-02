@@ -1,0 +1,14 @@
+@model IssueTuru
+@* Kontrol bulgusunun türünü küçük bir rozetle gösterir. *@
+@{
+    var (metin, sinif) = Model switch
+    {
+        IssueTuru.Uyusmazlik => ("Uyuşmazlık", "text-bg-danger"),
+        IssueTuru.BosAlan => ("Boş alan", "text-bg-danger"),
+        IssueTuru.FormatHatasi => ("Kural", "text-bg-danger"),
+        IssueTuru.Okunamadi => ("Okunamadı", "text-bg-secondary"),
+        IssueTuru.Uyari => ("Uyarı", "text-bg-warning"),
+        _ => (Model.ToString(), "text-bg-light")
+    };
+}
+<span class="badge @sinif">@metin</span>
