@@ -23,6 +23,12 @@ namespace StajEvrakSistemi.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("DegisiklikNedeni")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DegisiklikSayisi")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("DosyaTuru")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -33,6 +39,12 @@ namespace StajEvrakSistemi.Migrations
 
                     b.Property<string>("Durum")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("OnaydanSonraDegisti")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("SonDegisiklikTarihi")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("StudentId")
