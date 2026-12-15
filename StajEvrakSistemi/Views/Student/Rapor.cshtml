@@ -18,6 +18,14 @@
     };
 }
 
+@* Belge arka planda okunuyor: sonuç gelene kadar sayfa kendini yeniler *@
+@section Head {
+    @if (belge.IslemBekliyor)
+    {
+        <meta http-equiv="refresh" content="4" />
+    }
+}
+
 <p class="mb-2"><a asp-action="Belgelerim"><i class="bi bi-arrow-left me-1"></i>Belgelerim</a></p>
 
 <div class="kagit">
@@ -28,7 +36,12 @@
                 <dt>Yüklenme</dt>
                 <dd>@belge.YuklenmeTarihi.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</dd>
                 <dt>Dosya</dt>
-                <dd>@belge.DosyaTuru.ToString().ToUpperInvariant()</dd>
+                <dd>
+                    @belge.DosyaTuru.ToString().ToUpperInvariant()
+                    <a class="ms-2 small" asp-controller="Belge" asp-action="Dosya" asp-route-id="@belge.Id" target="_blank" rel="noopener">
+                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Dosyayı aç
+                    </a>
+                </dd>
                 @if (staj is not null)
                 {
                     <dt>Staj dönemi</dt>
@@ -45,7 +58,14 @@
 <div class="kagit">
     <h2 class="kagit-baslik">Belge ile girdiğin bilgiler</h2>
 
-    @if ((belge.Durum is DocumentDurum.Yuklendi or DocumentDurum.Inceleniyor) && Model.Hatalar.Count == 0)
+    @if (belge.IslemBekliyor)
+    {
+        <div class="sonuc-kutusu sonuc-bekliyor" role="status">
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            <p>Belgen okunuyor. Taranmış belgelerde bu 10–20 saniye sürebilir; sayfa kendiliğinden yenilenecek.</p>
+        </div>
+    }
+    else if ((belge.Durum is DocumentDurum.Yuklendi or DocumentDurum.Inceleniyor) && Model.Hatalar.Count == 0)
     {
         <div class="sonuc-kutusu sonuc-bekliyor">
             <i class="bi bi-hourglass-split" aria-hidden="true"></i>

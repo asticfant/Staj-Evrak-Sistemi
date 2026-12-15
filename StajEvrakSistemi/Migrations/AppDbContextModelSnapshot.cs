@@ -88,6 +88,9 @@ namespace StajEvrakSistemi.Migrations
                     b.Property<DateTime?>("GoogleFormTarihi")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IslemBekliyor")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("OnaydanSonraDegisti")
                         .HasColumnType("INTEGER");
 
@@ -96,6 +99,10 @@ namespace StajEvrakSistemi.Migrations
 
                     b.Property<int>("StudentId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("Surum")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
 
                     b.Property<DateTime>("YuklenmeTarihi")
                         .HasColumnType("TEXT");
@@ -211,7 +218,14 @@ namespace StajEvrakSistemi.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("AktifMi")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("GuvenlikDamgasi")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -228,6 +242,9 @@ namespace StajEvrakSistemi.Migrations
                     b.Property<string>("Rol")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("SifreDegistirmeli")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("SifreHash")
                         .IsRequired()
@@ -345,6 +362,9 @@ namespace StajEvrakSistemi.Migrations
             modelBuilder.Entity("StajEvrakSistemi.Models.Admin", b =>
                 {
                     b.HasBaseType("StajEvrakSistemi.Models.User");
+
+                    b.Property<bool>("KurucuMu")
+                        .HasColumnType("INTEGER");
 
                     b.HasDiscriminator().HasValue("Admin");
                 });

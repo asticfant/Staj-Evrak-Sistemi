@@ -57,7 +57,10 @@ public enum AdminIslemTuru
     AdminOlusturuldu,
     VeriSetiYuklendi,
     Ek17Indirildi,
-    CsvIndirildi
+    CsvIndirildi,
+    BelgeDosyasiAcildi,
+    AdminPasifYapildi,
+    AdminAktifYapildi
 }
 
 public static class AdminIslemAdlari
@@ -72,6 +75,9 @@ public static class AdminIslemAdlari
         AdminIslemTuru.VeriSetiYuklendi => "Veri seti yüklendi",
         AdminIslemTuru.Ek17Indirildi => "Ek-17 indirildi",
         AdminIslemTuru.CsvIndirildi => "Belge listesi (CSV) indirildi",
+        AdminIslemTuru.BelgeDosyasiAcildi => "Belge dosyası açıldı",
+        AdminIslemTuru.AdminPasifYapildi => "Admin pasif yapıldı",
+        AdminIslemTuru.AdminAktifYapildi => "Admin aktif yapıldı",
         _ => islem.ToString()
     };
 }

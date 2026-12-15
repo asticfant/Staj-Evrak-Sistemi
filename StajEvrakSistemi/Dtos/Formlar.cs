@@ -58,6 +58,24 @@ public class AdminFormu
     public string MevcutSifre { get; set; } = string.Empty;
 }
 
+/// <summary>Kullanıcının kendi şifresini değiştirdiği form (Account/SifreDegistir).</summary>
+public class SifreDegistirFormu
+{
+    [Required(ErrorMessage = "Mevcut şifrenizi girin")]
+    [DataType(DataType.Password)]
+    public string MevcutSifre { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Yeni şifre zorunludur")]
+    [MinLength(8, ErrorMessage = "Yeni şifre en az 8 karakter olmalı")]
+    [DataType(DataType.Password)]
+    public string YeniSifre { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Yeni şifrenin tekrarı zorunludur")]
+    [Compare(nameof(YeniSifre), ErrorMessage = "Şifreler eşleşmiyor")]
+    [DataType(DataType.Password)]
+    public string YeniSifreTekrar { get; set; } = string.Empty;
+}
+
 /// <summary>Öğrencinin belgesini yeni dosyayla değiştirmesi (Student/BelgeDegistir).</summary>
 public class BelgeDegistirFormu
 {

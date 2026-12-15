@@ -38,6 +38,9 @@ package "Enums" {
     VeriSetiYuklendi
     Ek17Indirildi
     CsvIndirildi
+    BelgeDosyasiAcildi
+    AdminPasifYapildi
+    AdminAktifYapildi
   }
 }
 
@@ -50,11 +53,19 @@ package "Models" {
     + Rol : UserRole {readOnly}
     + HataliGirisSayisi : int {readOnly}
     + KilitBitisZamani : DateTime? {readOnly}
+    + AktifMi : bool {readOnly}
+    + GuvenlikDamgasi : string {readOnly}
+    + SifreDegistirmeli : bool {readOnly}
     + {static} MaxHataliGiris : int = 5
     + {static} KilitSuresiDakika : int = 15
     + KilitliMi() : bool
     + HataliGirisKaydet()
     + SayaciSifirla()
+    + SifreDegistir(yeniSifreHash : string)
+    + SifreDegistirmeyeZorla()
+    + PasifYap()
+    + AktifYap()
+    + DamgaYenile()
     + {abstract} AnaSayfa() : string
   }
 
@@ -77,6 +88,8 @@ package "Models" {
   }
 
   class Admin {
+    + KurucuMu : bool {readOnly}
+    + KurucuYap()
     + AnaSayfa() : string <<override>>
   }
 
@@ -94,6 +107,13 @@ package "Models" {
     + GoogleFormGonderildi : bool {readOnly}
     + GoogleFormDurumu : string? {readOnly}
     + GoogleFormTarihi : DateTime? {readOnly}
+    + Surum : Guid {readOnly, concurrency token}
+    + IslemBekliyor : bool {readOnly}
+    + GoogleFormBekliyorMu : bool
+    + IslemeAl()
+    + IslemBitti()
+    + GoogleFormSirayaAl()
+    + GoogleFormTekrarDenenecek(mesaj : string)
     + IncelemeyeAl()
     + HataliOlarakIsaretle()
     + Onayla()

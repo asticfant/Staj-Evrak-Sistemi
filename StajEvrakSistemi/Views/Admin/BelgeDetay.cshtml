@@ -22,6 +22,14 @@
     };
 }
 
+@* Arka planda okunan / forma gönderilen belge: sonuç gelene kadar sayfa kendini yeniler *@
+@section Head {
+    @if (belge.IslemBekliyor || belge.GoogleFormBekliyorMu)
+    {
+        <meta http-equiv="refresh" content="4" />
+    }
+}
+
 <p class="mb-2"><a asp-action="Belgeler"><i class="bi bi-arrow-left me-1"></i>Belgeler</a></p>
 
 <div class="baslik-satiri">
@@ -31,6 +39,14 @@
     </header>
     <partial name="_DurumRozeti" model="belge.Durum" />
 </div>
+
+@if (belge.IslemBekliyor)
+{
+    <div class="alert alert-info" role="status">
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+        Belge arka planda okunuyor. Taranmış belgelerde (OCR) bu 10–20 saniye sürebilir; sayfa kendiliğinden yenilenir.
+    </div>
+}
 
 @if (belge.DegisiklikSayisi > 0)
 {
@@ -199,6 +215,14 @@
         <div class="kagit islem-paneli">
             <h2 class="kagit-baslik">İşlemler</h2>
 
+            <div class="islem">
+                <h3>Yüklenen belge</h3>
+                <p>Öğrencinin yüklediği @belge.DosyaTuru.ToString().ToUpperInvariant() dosyası. PDF ve resimler yeni sekmede açılır, Word dosyası indirilir.</p>
+                <a class="btn btn-outline-primary w-100" asp-controller="Belge" asp-action="Dosya" asp-route-id="@belge.Id" target="_blank" rel="noopener">
+                    <i class="bi bi-file-earmark-text me-1"></i>Belgeyi aç
+                </a>
+            </div>
+
             @* Tamamla sadece Onaylandı belgede görünür. Buton gizlense de asıl kural
                Document.Tamamla() içinde: Onaylandı değilse hata fırlatır. *@
             @if (belge.Durum == DocumentDurum.Onaylandi)
@@ -247,7 +271,14 @@
 
             <div class="islem">
                 <h3>Google Form</h3>
-                @if (belge.GoogleFormTarihi is null)
+                @if (belge.GoogleFormBekliyorMu)
+                {
+                    <p>
+                        <span class="badge text-bg-info"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Sırada</span><br />
+                        <span class="small text-secondary">@belge.GoogleFormDurumu</span>
+                    </p>
+                }
+                else if (belge.GoogleFormTarihi is null)
                 {
                     <p>Belge tamamlanınca öğrencinin girdiği forma otomatik gönderilir.
                        @(string.IsNullOrWhiteSpace(ogrenci?.GoogleFormUrl) ? "Öğrenci henüz form adresi girmedi." : "")</p>
@@ -262,7 +293,7 @@
                         <span class="small text-secondary">@belge.GoogleFormDurumu</span>
                     </p>
                 }
-                @if (belge.Durum == DocumentDurum.Tamamlandi)
+                @if (belge.Durum == DocumentDurum.Tamamlandi && !belge.GoogleFormBekliyorMu)
                 {
                     <form asp-action="GoogleFormGonder" asp-route-documentId="@belge.Id" method="post">
                         <button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-send me-1"></i>Forma tekrar gönder</button>

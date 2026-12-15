@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using StajEvrakSistemi.Guvenlik;
 using StajEvrakSistemi.Dtos;
 using StajEvrakSistemi.Models;
 using StajEvrakSistemi.Services;
@@ -8,6 +10,7 @@ namespace StajEvrakSistemi.Controllers;
 
 /// <summary>Sadece Student rolündeki kullanıcılar erişebilir (Gereksinim 4.2).</summary>
 [Authorize(Roles = nameof(UserRole.Student))]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)] // kişisel veri: sayfalar önbelleğe alınmaz
 public class StudentController : Controller
 {
     private readonly AuthService _auth;
@@ -52,6 +55,7 @@ public class StudentController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting(HizSiniri.Yukleme)]
     public async Task<IActionResult> EvrakYukle(
         IFormFile dosya,
         [Bind(StajFormAlanlari)] StajBilgisi staj)
@@ -102,6 +106,7 @@ public class StudentController : Controller
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting(HizSiniri.Yukleme)]
     public async Task<IActionResult> BelgeDegistir(BelgeDegistirFormu form, IFormFile dosya)
     {
         var ogrenci = await AktifOgrenci();

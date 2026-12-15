@@ -14,8 +14,7 @@ namespace StajEvrakSistemi.Services;
 /// </summary>
 public class AdminLogService
 {
-    /// <summary>Sayfada gösterilen en fazla kayıt (en yeniler)</summary>
-    public const int EnFazlaKayit = 500;
+    public const int SayfaBoyutu = 50;
 
     private readonly AppDbContext _db;
 
@@ -37,6 +36,22 @@ public class AdminLogService
         });
     }
 
+    /// <summary>Bir admin başlatmadan sistemin yaptığı işlem (örn. açılışta yarım kalan Google Form gönderimi).</summary>
+    public void EkleSistem(AdminIslemTuru islem, Document? belge = null, string? aciklama = null)
+    {
+        _db.AdminLoglari.Add(new AdminLog
+        {
+            AdminId = 0,
+            AdminKullaniciAdi = SistemAdi,
+            Islem = islem,
+            DocumentId = belge?.Id,
+            BelgeOzeti = belge is null ? null : BelgeOzeti(belge),
+            Aciklama = aciklama
+        });
+    }
+
+    public const string SistemAdi = "(sistem)";
+
     public async Task KaydetAsync(Admin yapan, AdminIslemTuru islem, Document? belge = null, string? aciklama = null)
     {
         Ekle(yapan, islem, belge, aciklama);
@@ -52,10 +67,10 @@ public class AdminLogService
             .ToListAsync();
     }
 
-    /// <summary>İşlem kayıtları sayfası: seçilen sekmeye göre admin işlemleri ya da giriş denemeleri.</summary>
+    /// <summary>İşlem kayıtları sayfası: seçilen sekmeye göre admin işlemleri ya da giriş denemeleri (sayfalı, en yeni üstte).</summary>
     public async Task<IslemKayitlari> Listele(IslemKaydiFiltresi filtre)
     {
-        var (bas, bitis) = UtcAraligi(filtre);
+        var (bas, bitis) = TarihAraligi.UtcAraligi(filtre.BaslangicTarihi, filtre.BitisTarihi);
         var sonuc = new IslemKayitlari { Filtre = filtre };
 
         if (filtre.GirisSekmesi)
@@ -68,8 +83,8 @@ public class AdminLogService
             if (bas.HasValue) sorgu = sorgu.Where(l => l.Tarih >= bas.Value);
             if (bitis.HasValue) sorgu = sorgu.Where(l => l.Tarih < bitis.Value);
 
-            sonuc.Toplam = await sorgu.CountAsync();
-            sonuc.GirisDenemeleri = await sorgu.OrderByDescending(l => l.Tarih).Take(EnFazlaKayit).ToListAsync();
+            sonuc.GirisDenemeleri = await SayfaliListe<LoginLog>.OlusturAsync(
+                sorgu.OrderByDescending(l => l.Tarih).ThenByDescending(l => l.Id), filtre.Sayfa, SayfaBoyutu);
         }
         else
         {
@@ -83,10 +98,10 @@ public class AdminLogService
             if (bas.HasValue) sorgu = sorgu.Where(l => l.Tarih >= bas.Value);
             if (bitis.HasValue) sorgu = sorgu.Where(l => l.Tarih < bitis.Value);
 
-            sonuc.Toplam = await sorgu.CountAsync();
-            sonuc.AdminIslemleri = await sorgu.OrderByDescending(l => l.Tarih).Take(EnFazlaKayit).ToListAsync();
+            sonuc.AdminIslemleri = await SayfaliListe<AdminLog>.OlusturAsync(
+                sorgu.OrderByDescending(l => l.Tarih).ThenByDescending(l => l.Id), filtre.Sayfa, SayfaBoyutu);
 
-            var idler = sonuc.AdminIslemleri.Where(l => l.DocumentId.HasValue).Select(l => l.DocumentId!.Value).Distinct().ToList();
+            var idler = sonuc.AdminIslemleri.Kayitlar.Where(l => l.DocumentId.HasValue).Select(l => l.DocumentId!.Value).Distinct().ToList();
             sonuc.MevcutBelgeler = (await _db.Documents.Where(d => idler.Contains(d.Id)).Select(d => d.Id).ToListAsync()).ToHashSet();
         }
 
@@ -99,17 +114,5 @@ public class AdminLogService
         var no = belge.Student?.OgrenciNo;
         var ad = belge.Student?.AdSoyad;
         return string.Join(" – ", new[] { no, ad }.Where(x => !string.IsNullOrWhiteSpace(x)));
-    }
-
-    /// <summary>
-    /// Formdaki tarihler yerel gün (Türkiye), kayıtlar UTC tutuluyor: günün başı ve bitiş gününün sonu UTC'ye çevrilir.
-    /// </summary>
-    private static (DateTime? Bas, DateTime? Bitis) UtcAraligi(IslemKaydiFiltresi f)
-    {
-        DateTime? bas = f.BaslangicTarihi?.Date is { } b
-            ? DateTime.SpecifyKind(b, DateTimeKind.Local).ToUniversalTime() : null;
-        DateTime? bitis = f.BitisTarihi?.Date is { } e
-            ? DateTime.SpecifyKind(e.AddDays(1), DateTimeKind.Local).ToUniversalTime() : null;
-        return (bas, bitis);
     }
 }

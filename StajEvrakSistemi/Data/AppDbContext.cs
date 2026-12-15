@@ -39,6 +39,9 @@ public class AppDbContext : DbContext
             e.Property(d => d.Durum).HasConversion<string>();
             e.Property(d => d.DosyaTuru).HasConversion<string>();
 
+            // İki admin aynı belgeyi aynı anda değiştirirse ikincisi DbUpdateConcurrencyException alır
+            e.Property(d => d.Surum).IsConcurrencyToken();
+
             e.HasOne(d => d.Student)
                 .WithMany(s => s.Belgeler)
                 .HasForeignKey(d => d.StudentId)

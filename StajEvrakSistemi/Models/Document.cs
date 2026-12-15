@@ -27,6 +27,43 @@ public class Document
     public string? GoogleFormDurumu { get; private set; }
     public DateTime? GoogleFormTarihi { get; private set; }
 
+    /// <summary>
+    /// Eşzamanlılık damgası: belgenin durumu ya da dosyası her değiştiğinde yenilenir. İki admin aynı belgeyi
+    /// aynı anda tamamlamaya çalışırsa ikincinin kaydı "belge bu sırada değişti" hatası alır (AppDbContext'te concurrency token).
+    /// </summary>
+    public Guid Surum { get; private set; } = Guid.NewGuid();
+
+    /// <summary>Belge arka plan kuyruğunda okunmayı bekliyor (OCR / karşılaştırma henüz bitmedi).</summary>
+    public bool IslemBekliyor { get; private set; }
+
+    /// <summary>Belge okunmak üzere kuyruğa alındı.</summary>
+    public void IslemeAl() => IslemBekliyor = true;
+
+    /// <summary>Okuma ve karşılaştırma bitti (sonuç ne olursa olsun).</summary>
+    public void IslemBitti() => IslemBekliyor = false;
+
+    /// <summary>Tamamlandı belgenin Google Form gönderimi kuyruğa alındı.</summary>
+    public void GoogleFormSirayaAl()
+    {
+        GoogleFormGonderildi = false;
+        GoogleFormDurumu = GoogleFormSirada;
+        GoogleFormTarihi = null;
+    }
+
+    public const string GoogleFormSirada = "Gönderim sırada";
+
+    /// <summary>Geçici bir hatadan sonra kuyruk yeniden deneyecek; sonuç tarihi henüz yazılmaz.</summary>
+    public void GoogleFormTekrarDenenecek(string mesaj)
+    {
+        GoogleFormGonderildi = false;
+        GoogleFormDurumu = "Tekrar denenecek: " + mesaj;
+        GoogleFormTarihi = null;
+    }
+
+    /// <summary>Gönderim kuyrukta ya da tekrar denenmeyi bekliyor (sonuç henüz yok).</summary>
+    public bool GoogleFormBekliyorMu =>
+        Durum == DocumentDurum.Tamamlandi && GoogleFormTarihi is null && GoogleFormDurumu is not null;
+
     public void GoogleFormSonucuKaydet(bool basarili, string mesaj)
     {
         GoogleFormGonderildi = basarili;
@@ -100,6 +137,7 @@ public class Document
         SonDegisiklikTarihi = DateTime.UtcNow;
         DegisiklikNedeni = neden;
         Durum = DocumentDurum.Inceleniyor; // yeni dosya yeniden kontrol edilecek
+        Surum = Guid.NewGuid();
     }
 
     /// <summary>Tamamlandı belgeyi yalnızca Admin değiştirebilir / silebilir.</summary>
@@ -119,6 +157,7 @@ public class Document
             throw new UnauthorizedAccessException("Durumu elle sadece Admin değiştirebilir.");
         }
         Durum = yeni;
+        Surum = Guid.NewGuid();
     }
 
     private void DurumDegistir(DocumentDurum yeni)
@@ -128,5 +167,6 @@ public class Document
             throw new InvalidOperationException($"\"{Durum.GorunenAd()}\" durumundaki belge \"{yeni.GorunenAd()}\" durumuna geçirilemez.");
         }
         Durum = yeni;
+        Surum = Guid.NewGuid();
     }
 }

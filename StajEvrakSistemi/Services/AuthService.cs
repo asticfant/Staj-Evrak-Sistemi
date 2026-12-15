@@ -14,10 +14,13 @@ public class AuthService
     private readonly IPasswordHasher _hasher;
     private readonly IHttpContextAccessor _http;
     private readonly AdminLogService _log;
+    private readonly ILogger<AuthService> _logger;
 
-    public AuthService(AppDbContext db, IPasswordHasher hasher, IHttpContextAccessor http, AdminLogService log)
+    public AuthService(AppDbContext db, IPasswordHasher hasher, IHttpContextAccessor http, AdminLogService log,
+        ILogger<AuthService> logger)
     {
         _log = log;
+        _logger = logger;
         _db = db;
         _hasher = hasher;
         _http = http;
@@ -79,10 +82,77 @@ public class AuthService
         return IslemSonucu.Ok($"\"{form.KullaniciAdi}\" admin hesabı oluşturuldu");
     }
 
-    /// <summary>Admin listesi (Yöneticiler sayfası).</summary>
+    /// <summary>Admin listesi (Yöneticiler sayfası): önce kurucu, sonra aktifler.</summary>
     public List<Admin> Adminler()
     {
-        return _db.Admins.OrderBy(a => a.KullaniciAdi).ToList();
+        return _db.Admins.OrderByDescending(a => a.KurucuMu).ThenByDescending(a => a.AktifMi).ThenBy(a => a.KullaniciAdi).ToList();
+    }
+
+    /// <summary>
+    /// Kurucu admin başka bir admini pasif / aktif yapar (kendi şifresiyle onaylayarak).
+    /// Kurallar: sadece kurucu yapabilir; kurucu kendisini ya da başka bir kurucuyu pasif yapamaz.
+    /// Bu yüzden sistemde her zaman en az bir aktif admin (kurucu) kalır. Pasif yapılan adminin
+    /// açık oturumu, güvenlik damgası değiştiği için bir sonraki isteğinde kapanır.
+    /// </summary>
+    public async Task<IslemSonucu> AdminDurumuDegistir(Admin yapan, int hedefId, bool aktif, string? mevcutSifre)
+    {
+        if (!yapan.KurucuMu)
+        {
+            return IslemSonucu.Hata("Adminleri sadece kurucu admin pasif / aktif yapabilir");
+        }
+        if (!SifreDogruMu(yapan, mevcutSifre))
+        {
+            return IslemSonucu.Hata("Kendi şifreniz hatalı, işlem yapılmadı");
+        }
+
+        var hedef = await _db.Admins.FindAsync(hedefId);
+        if (hedef is null)
+        {
+            return IslemSonucu.Hata("Admin bulunamadı");
+        }
+        if (hedef.Id == yapan.Id || hedef.KurucuMu)
+        {
+            return IslemSonucu.Hata("Kurucu admin pasif yapılamaz");
+        }
+        if (hedef.AktifMi == aktif)
+        {
+            return IslemSonucu.Ok($"\"{hedef.KullaniciAdi}\" zaten {(aktif ? "aktif" : "pasif")}");
+        }
+
+        if (aktif)
+        {
+            hedef.AktifYap();
+            _log.Ekle(yapan, AdminIslemTuru.AdminAktifYapildi, aciklama: hedef.KullaniciAdi);
+        }
+        else
+        {
+            hedef.PasifYap();
+            _log.Ekle(yapan, AdminIslemTuru.AdminPasifYapildi, aciklama: hedef.KullaniciAdi);
+        }
+        await _db.SaveChangesAsync();
+        return IslemSonucu.Ok($"\"{hedef.KullaniciAdi}\" {(aktif ? "aktif" : "pasif")} yapıldı");
+    }
+
+    /// <summary>
+    /// Kullanıcının kendi şifresini değiştirmesi. Güvenlik damgası yenilenir: diğer cihazlardaki oturumlar kapanır,
+    /// bu oturum yeni damgayla devam eder.
+    /// </summary>
+    public async Task<IslemSonucu> SifreDegistir(User kullanici, string? mevcutSifre, string yeniSifre)
+    {
+        if (!SifreDogruMu(kullanici, mevcutSifre))
+        {
+            return IslemSonucu.Hata("Mevcut şifreniz hatalı");
+        }
+        if (_hasher.Dogrula(yeniSifre, kullanici.SifreHash))
+        {
+            return IslemSonucu.Hata("Yeni şifre eskisiyle aynı olamaz");
+        }
+
+        kullanici.SifreDegistir(_hasher.Hashle(yeniSifre));
+        await _db.SaveChangesAsync();
+
+        await _http.HttpContext!.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, ClaimsOlustur(kullanici));
+        return IslemSonucu.Ok("Şifreniz değiştirildi");
     }
 
     /// <summary>
@@ -131,6 +201,11 @@ public class AuthService
             user.HataliGirisKaydet();
             LogKaydet(user.KullaniciAdi, false);
             await _db.SaveChangesAsync();
+            if (user.KilitliMi())
+            {
+                _logger.LogWarning("{Kullanici} hesabı {Sayi} hatalı denemeden sonra kilitlendi (IP {Ip})",
+                    user.KullaniciAdi, User.MaxHataliGiris, _http.HttpContext?.Connection.RemoteIpAddress);
+            }
             return new GirisSonucu
             {
                 Basarili = false,
@@ -140,7 +215,20 @@ public class AuthService
             };
         }
 
-        // 4) Şifre doğru: sayacı sıfırla, logla, kaydet, cookie ile giriş yap
+        // 4) Şifre doğru ama hesap pasif yapılmış (şifre doğrulandıktan sonra söylenir:
+        //    yanlış şifreyle hesabın pasif olup olmadığı öğrenilemesin)
+        if (!user.AktifMi)
+        {
+            LogKaydet(user.KullaniciAdi, false);
+            await _db.SaveChangesAsync();
+            return new GirisSonucu
+            {
+                Basarili = false,
+                Mesaj = "Hesabınız devre dışı bırakılmış. Kurucu admin ile iletişime geçin."
+            };
+        }
+
+        // 5) Şifre doğru: sayacı sıfırla, logla, kaydet, cookie ile giriş yap
         user.SayaciSifirla();
         LogKaydet(user.KullaniciAdi, true);
         await _db.SaveChangesAsync();
@@ -149,7 +237,7 @@ public class AuthService
             CookieAuthenticationDefaults.AuthenticationScheme,
             ClaimsOlustur(user));
 
-        // 5) Başarılı
+        // 6) Başarılı
         return new GirisSonucu
         {
             Basarili = true,
@@ -210,18 +298,29 @@ public class AuthService
         });
     }
 
+    /// <summary>Cookie'deki güvenlik damgası (OturumDogrulayici veritabanındakiyle karşılaştırır).</summary>
+    public const string DamgaClaim = "damga";
+
+    /// <summary>Varsa kullanıcı şifresini değiştirmeden başka sayfaya geçemez (SifreDegistirmeZorunluFiltresi).</summary>
+    public const string SifreDegistirClaim = "sifre_degistir";
+
     /// <summary>
-    /// Cookie'ye yazılacak kimliği hazırlar (Id, kullanıcı adı, rol).
+    /// Cookie'ye yazılacak kimliği hazırlar (Id, kullanıcı adı, rol, güvenlik damgası).
     /// Rol bilgisi [Authorize(Roles = ...)] kontrollerinde kullanılır.
     /// </summary>
-    private ClaimsPrincipal ClaimsOlustur(User user)
+    public static ClaimsPrincipal ClaimsOlustur(User user)
     {
         var claims = new List<Claim>
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Name, user.KullaniciAdi),
-            new Claim(ClaimTypes.Role, user.Rol.ToString())
+            new Claim(ClaimTypes.Role, user.Rol.ToString()),
+            new Claim(DamgaClaim, user.GuvenlikDamgasi)
         };
+        if (user.SifreDegistirmeli)
+        {
+            claims.Add(new Claim(SifreDegistirClaim, "1"));
+        }
 
         var kimlik = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
         return new ClaimsPrincipal(kimlik);
