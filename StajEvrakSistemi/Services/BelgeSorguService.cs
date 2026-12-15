@@ -17,7 +17,21 @@ public class BelgeSorguService
         _karsilastirma = karsilastirma;
     }
 
+    public const int SayfaBoyutu = 25;
+
+    /// <summary>Filtreye uyan bütün belgeler (CSV ve rapor için).</summary>
     public async Task<List<Document>> Listele(BelgeFiltresi filtre)
+    {
+        return await Sorgu(filtre).ToListAsync();
+    }
+
+    /// <summary>Belge listesi sayfaları: filtreye uyanların bir sayfası (en yeni üstte) ve toplam sayı.</summary>
+    public async Task<SayfaliListe<Document>> SayfaGetir(BelgeFiltresi filtre)
+    {
+        return await SayfaliListe<Document>.OlusturAsync(Sorgu(filtre), filtre.Sayfa, SayfaBoyutu);
+    }
+
+    private IQueryable<Document> Sorgu(BelgeFiltresi filtre)
     {
         IQueryable<Document> sorgu = _db.Documents
             .Include(d => d.Student)
@@ -38,15 +52,15 @@ public class BelgeSorguService
             var bolum = filtre.Bolum.Trim();
             sorgu = sorgu.Where(d => d.Student!.Bolum != null && d.Student.Bolum.Contains(bolum));
         }
-        if (filtre.BaslangicTarihi.HasValue)
+        // Formdaki günler yerel, kayıtlar UTC
+        var (bas, bitis) = TarihAraligi.UtcAraligi(filtre.BaslangicTarihi, filtre.BitisTarihi);
+        if (bas.HasValue)
         {
-            var bas = filtre.BaslangicTarihi.Value.Date;
-            sorgu = sorgu.Where(d => d.YuklenmeTarihi >= bas);
+            sorgu = sorgu.Where(d => d.YuklenmeTarihi >= bas.Value);
         }
-        if (filtre.BitisTarihi.HasValue)
+        if (bitis.HasValue)
         {
-            var bitis = filtre.BitisTarihi.Value.Date.AddDays(1); // bitiş günü dahil
-            sorgu = sorgu.Where(d => d.YuklenmeTarihi < bitis);
+            sorgu = sorgu.Where(d => d.YuklenmeTarihi < bitis.Value);
         }
 
         if (!string.IsNullOrWhiteSpace(filtre.AdSoyad))
@@ -68,7 +82,7 @@ public class BelgeSorguService
             sorgu = sorgu.Where(d => d.GoogleFormGonderildi == filtre.GoogleForm.Value);
         }
 
-        return await sorgu.OrderByDescending(d => d.YuklenmeTarihi).ToListAsync();
+        return sorgu.OrderByDescending(d => d.YuklenmeTarihi).ThenByDescending(d => d.Id);
     }
 
     /// <summary>Ek-17 toplu üretimi için tamamlanan belgeler, okunan alanlarıyla birlikte.</summary>
@@ -127,9 +141,9 @@ public class BelgeSorguService
         };
     }
 
-    public Task<List<Document>> TamamlananlariListele()
+    public Task<SayfaliListe<Document>> TamamlananlariListele(int? sayfa)
     {
-        return Listele(new BelgeFiltresi { Durum = DocumentDurum.Tamamlandi });
+        return SayfaGetir(new BelgeFiltresi { Durum = DocumentDurum.Tamamlandi, Sayfa = sayfa });
     }
 
     public async Task<List<Document>> OgrencininBelgeleri(int studentId)

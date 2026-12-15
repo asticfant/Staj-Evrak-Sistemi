@@ -7,6 +7,7 @@ namespace StajEvrakSistemi.Services;
 
 /// <summary>
 /// Yüklenen belgeyi sırasıyla işler: oku -> kaydet -> karşılaştır -> durumu belirle.
+/// Arka plan kuyruğundan (<see cref="BelgeKuyruguIsleyici"/>) çağrılır; istek beklemez.
 /// </summary>
 public class BelgeIslemeService
 {
@@ -14,17 +15,46 @@ public class BelgeIslemeService
     private readonly OkuyucuSecici _okuyucuSecici;
     private readonly KuralDenetimi _kurallar;
     private readonly ComparisonService _karsilastirma;
+    private readonly IDosyaDeposu _depo;
+    private readonly ILogger<BelgeIslemeService> _log;
 
-    public BelgeIslemeService(AppDbContext db, OkuyucuSecici okuyucuSecici, ComparisonService karsilastirma, KuralDenetimi kurallar)
+    public BelgeIslemeService(AppDbContext db, OkuyucuSecici okuyucuSecici, ComparisonService karsilastirma, KuralDenetimi kurallar,
+        IDosyaDeposu depo, ILogger<BelgeIslemeService> log)
     {
+        _depo = depo;
+        _log = log;
         _kurallar = kurallar;
         _db = db;
         _okuyucuSecici = okuyucuSecici;
         _karsilastirma = karsilastirma;
     }
 
+    /// <summary>Kuyruktan gelen belge numarasıyla: belgeyi yükler ve işler. Belge bu arada silindiyse bir şey yapmaz.</summary>
+    public async Task Isle(int documentId)
+    {
+        var belge = await _db.Documents
+            .Include(d => d.Student)
+            .Include(d => d.StajBilgisi)
+            .Include(d => d.OkunanAlanlar)
+            .Include(d => d.Hatalar)
+            .FirstOrDefaultAsync(d => d.Id == documentId);
+
+        if (belge is null || !belge.IslemBekliyor)
+        {
+            return;
+        }
+
+        var sure = System.Diagnostics.Stopwatch.StartNew();
+        await Isle(belge);
+        _log.LogInformation("Belge {Belge} işlendi: {Durum}, {Bulgu} bulgu, {Sure} ms",
+            belge.Id, belge.Durum, belge.Hatalar.Count, sure.ElapsedMilliseconds);
+    }
+
     public async Task Isle(Document document)
     {
+        // Sonuç ne olursa olsun belge artık "okunuyor" görünmesin (her SaveChanges'tan önce)
+        document.IslemBitti();
+
         // Öğrenci ve staj bilgisi yüklü değilse getir (karşılaştırma ikisine de bakar)
         if (document.Student == null)
         {
@@ -60,10 +90,13 @@ public class BelgeIslemeService
         Dictionary<string, string> alanlar;
         try
         {
-            alanlar = okuyucu.Oku(document.DosyaYolu);
+            alanlar = okuyucu.Oku(_depo.TamYol(document.DosyaYolu));
         }
         catch (Exception ex) when (ex is not NotSupportedException)
         {
+            // Sebebi kullanıcıya değil kayda: hangi belge, hangi okuyucu, hangi hata
+            _log.LogWarning(ex, "Belge {Belge} okunamadı ({Okuyucu}, {Dosya})",
+                document.Id, okuyucu.GetType().Name, document.DosyaYolu);
             // Bozuk / şifreli dosya: belge Inceleniyor'da kalır
             document.Hatalar.Add(new ValidationIssue
             {
@@ -77,6 +110,7 @@ public class BelgeIslemeService
 
         if (alanlar.Count == 0)
         {
+            _log.LogInformation("Belge {Belge}: Ek-16 alanı bulunamadı ({Tur})", document.Id, document.DosyaTuru);
             // Metin içermeyen (taranmış) PDF -> OCR gerekir, final
             document.Hatalar.Add(new ValidationIssue
             {

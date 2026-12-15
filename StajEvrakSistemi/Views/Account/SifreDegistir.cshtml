@@ -1,0 +1,47 @@
+@model SifreDegistirFormu
+@{
+    ViewData["Title"] = "Şifre değiştir";
+    var zorunlu = User.HasClaim(c => c.Type == StajEvrakSistemi.Services.AuthService.SifreDegistirClaim);
+}
+
+<div class="dar-sayfa">
+    <header class="sayfa-baslik">
+        <h1>Şifre değiştir</h1>
+        @if (zorunlu)
+        {
+            <p>Hesabınız ilk kurulumdaki varsayılan şifreyi kullanıyor. Devam etmeden önce yeni bir şifre belirleyin.</p>
+        }
+        else
+        {
+            <p>Şifreniz değişince diğer cihazlardaki açık oturumlarınız kapanır.</p>
+        }
+    </header>
+
+    <div class="kagit">
+        <form asp-action="SifreDegistir" method="post" novalidate>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <div class="mb-3">
+                <label asp-for="MevcutSifre" class="form-label">Mevcut şifre</label>
+                <input asp-for="MevcutSifre" class="form-control" autocomplete="current-password" autofocus />
+                <span asp-validation-for="MevcutSifre" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="YeniSifre" class="form-label">Yeni şifre <span class="text-secondary small">(en az 8 karakter)</span></label>
+                <input asp-for="YeniSifre" class="form-control" autocomplete="new-password" />
+                <span asp-validation-for="YeniSifre" class="text-danger small"></span>
+            </div>
+            <div class="mb-4">
+                <label asp-for="YeniSifreTekrar" class="form-label">Yeni şifre tekrar</label>
+                <input asp-for="YeniSifreTekrar" class="form-control" autocomplete="new-password" />
+                <span asp-validation-for="YeniSifreTekrar" class="text-danger small"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100" data-tek-gonderim>Şifreyi değiştir</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

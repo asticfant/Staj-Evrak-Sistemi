@@ -6,45 +6,38 @@ using StajEvrakSistemi.Models;
 namespace StajEvrakSistemi.Services;
 
 /// <summary>
-/// Gereksinim 4.4 ve 5 – belge yükleme, düzeltme, durum işlemleri.
-/// Vize kontrolleri (hocanın cevabı): sadece dosya formatı / uzantı (+ imza ve boyut).
+/// Gereksinim 4.4 ve 5 – belge yükleme, düzeltme, değiştirme ve admin durum işlemleri.
+///
+/// Dosya kontrolü ve saklama <see cref="IDosyaDeposu"/>'nda. Uzun süren işler (okuma / OCR ve Google Form)
+/// burada yapılmaz: belge kaydedilip <see cref="IBelgeKuyrugu"/>'na bırakılır, istek hemen döner.
 /// </summary>
 public class DocumentService
 {
-    public const long MaxDosyaBoyutu = 10 * 1024 * 1024; // 10 MB
-
-    private static readonly string[] IzinliUzantilar = { ".doc", ".docx", ".pdf", ".jpg", ".jpeg", ".png" };
-
-    // Her dosya türünün ilk byte'ları ("sihirli sayı"). Uzantısı değiştirilmiş dosyaları yakalar.
-    private static readonly Dictionary<string, byte[]> DosyaImzalari = new()
-    {
-        [".pdf"] = new byte[] { 0x25, 0x50, 0x44, 0x46 }, // %PDF
-        [".docx"] = new byte[] { 0x50, 0x4B, 0x03, 0x04 }, // ZIP (docx aslında zip)
-        [".doc"] = new byte[] { 0xD0, 0xCF, 0x11, 0xE0 }, // eski Word
-        [".jpg"] = new byte[] { 0xFF, 0xD8, 0xFF },
-        [".jpeg"] = new byte[] { 0xFF, 0xD8, 0xFF },
-        [".png"] = new byte[] { 0x89, 0x50, 0x4E, 0x47 }
-    };
+    public const string EszamanlilikMesaji =
+        "Belge bu sırada başka biri tarafından değiştirildi. Sayfayı yenileyip tekrar deneyin.";
 
     private readonly AppDbContext _db;
-    private readonly BelgeIslemeService _isleme;
-    private readonly IWebHostEnvironment _env;
-    private readonly GoogleFormIntegrationService _googleForm;
-    private readonly AdminLogService _log;
+    private readonly IDosyaDeposu _depo;
+    private readonly IBelgeKuyrugu _kuyruk;
+    private readonly AdminLogService _islemKaydi;
+    private readonly ILogger<DocumentService> _log;
 
-    public DocumentService(AppDbContext db, BelgeIslemeService isleme, IWebHostEnvironment env,
-        GoogleFormIntegrationService googleForm, AdminLogService log)
+    public DocumentService(AppDbContext db, IDosyaDeposu depo, IBelgeKuyrugu kuyruk, AdminLogService islemKaydi,
+        ILogger<DocumentService> log)
     {
-        _log = log;
         _db = db;
-        _isleme = isleme;
-        _env = env;
-        _googleForm = googleForm;
+        _depo = depo;
+        _kuyruk = kuyruk;
+        _islemKaydi = islemKaydi;
+        _log = log;
     }
+
+    // ---------------- Öğrenci işlemleri ----------------
 
     /// <summary>
     /// Öğrencinin Ek-16 belgesini staj formuyla birlikte yükler.
     /// Profil eksikse, dosya boş/büyükse, uzantı veya içerik uygun değilse reddeder.
+    /// Belge kaydedilir ve okunmak üzere kuyruğa alınır; sonuç birkaç saniye içinde rapor sayfasında görünür.
     /// </summary>
     public async Task<YuklemeSonucu> BelgeYukle(IFormFile dosya, StajBilgisi staj, Student student)
     {
@@ -55,36 +48,33 @@ public class DocumentService
         }
 
         // 1) Dosya kontrolleri
-        var dosyaHatasi = DosyaHatasi(dosya);
+        var dosyaHatasi = _depo.Dogrula(dosya);
         if (dosyaHatasi != null)
         {
             return Hata(dosyaHatasi);
         }
 
-        // 2) Dosyayı uploads klasörüne benzersiz bir adla kaydet
-        var (tamYol, tur) = await DosyayiKaydet(dosya);
+        // 2) Dosyayı benzersiz bir adla sakla
+        var (dosyaAdi, tur) = await _depo.KaydetAsync(dosya);
 
         // 3) Veritabanına belge kaydı (+ staj bilgisi aynı anda)
         var belge = new Document
         {
             StudentId = student.Id,
-            DosyaYolu = tamYol,
+            DosyaYolu = dosyaAdi,
             DosyaTuru = tur,
             StajBilgisi = staj
         };
+        belge.IslemeAl();
 
         _db.Documents.Add(belge);
         await _db.SaveChangesAsync();
 
-        // 4) Belgeyi işle (oku → karşılaştır → durumu belirle)
-        await _isleme.Isle(belge);
+        // 4) Okuma → karşılaştırma → durum arka planda
+        _kuyruk.Ekle(new KuyrukIsi(KuyrukIsTuru.BelgeIsle, belge.Id));
+        _log.LogInformation("Belge {Belge} yüklendi ({Tur}), okuma kuyruğa alındı", belge.Id, tur);
 
-        return new YuklemeSonucu
-        {
-            Basarili = true,
-            Mesaj = "Belge yüklendi",
-            Belge = belge
-        };
+        return new YuklemeSonucu { Basarili = true, Mesaj = "Belge yüklendi, okunuyor", Belge = belge };
     }
 
     /// <summary>
@@ -126,17 +116,15 @@ public class DocumentService
         _db.ValidationIssues.RemoveRange(belge.Hatalar);
         _db.OkunanAlanlar.RemoveRange(belge.OkunanAlanlar);
         belge.YenidenKontrolEt();
-        await _db.SaveChangesAsync();
+        belge.IslemeAl();
 
-        
-        await _isleme.Isle(belge);
-
-        return new YuklemeSonucu
+        if (!await EszamanliKaydet())
         {
-            Basarili = true,
-            Mesaj = "Bilgiler güncellendi, belge yeniden kontrol ediliyor",
-            Belge = belge
-        };
+            return Hata(EszamanlilikMesaji);
+        }
+
+        _kuyruk.Ekle(new KuyrukIsi(KuyrukIsTuru.BelgeIsle, belge.Id));
+        return new YuklemeSonucu { Basarili = true, Mesaj = "Bilgiler güncellendi, belge yeniden kontrol ediliyor", Belge = belge };
     }
 
     /// <summary>
@@ -162,55 +150,56 @@ public class DocumentService
             return Hata("Tamamlanmış belge değiştirilemez; değişiklik için admin ile iletişime geçin");
         }
 
-        var dosyaHatasi = DosyaHatasi(dosya);
+        var dosyaHatasi = _depo.Dogrula(dosya);
         if (dosyaHatasi != null)
         {
             return Hata(dosyaHatasi);
         }
 
-        var eskiYol = belge.DosyaYolu;
-        var (yeniYol, tur) = await DosyayiKaydet(dosya);
+        var eskiDosya = belge.DosyaYolu;
+        var (yeniDosya, tur) = await _depo.KaydetAsync(dosya);
 
         // Eski sonuçları temizle, yeni dosyayı belgeye bağla (durum: İnceleniyor)
         _db.ValidationIssues.RemoveRange(belge.Hatalar);
         _db.OkunanAlanlar.RemoveRange(belge.OkunanAlanlar);
         belge.Hatalar = new List<ValidationIssue>();
         belge.OkunanAlanlar = new List<OkunanAlan>();
-        belge.DosyaDegistir(yeniYol, tur, neden.Trim());
-        await _db.SaveChangesAsync();
+        belge.DosyaDegistir(yeniDosya, tur, neden.Trim());
+        belge.IslemeAl();
 
-        if (File.Exists(eskiYol))
+        if (!await EszamanliKaydet())
         {
-            File.Delete(eskiYol);
+            _depo.Sil(yeniDosya); // kaydedilemeyen yeni dosya boşta kalmasın
+            return Hata(EszamanlilikMesaji);
         }
 
-        await _isleme.Isle(belge);
+        _depo.Sil(eskiDosya);
+        _kuyruk.Ekle(new KuyrukIsi(KuyrukIsTuru.BelgeIsle, belge.Id));
 
-        return new YuklemeSonucu
-        {
-            Basarili = true,
-            Mesaj = "Belge değiştirildi ve yeniden kontrol edildi",
-            Belge = belge
-        };
+        return new YuklemeSonucu { Basarili = true, Mesaj = "Belge değiştirildi, yeniden kontrol ediliyor", Belge = belge };
     }
 
+    // ---------------- Admin işlemleri ----------------
+
     /// <summary>
-    /// Admin onaylanmış belgeyi tamamlar (2. onay). Ardından öğrencinin girdiği Google Form'a bilgiler gönderilir
-    /// (Gereksinim 4.6). Gönderim başarısız olsa da belge Tamamlandı kalır; sonuç belgeye yazılır, admin tekrar deneyebilir.
+    /// Admin onaylanmış belgeyi tamamlar (2. onay). Ardından öğrencinin Google Form'una gönderim kuyruğa alınır
+    /// (Gereksinim 4.6). Gönderim başarısız olsa da belge Tamamlandı kalır; sonuç belgeye yazılır,
+    /// geçici hatalarda kuyruk kendisi tekrar dener, admin de elle yeniden gönderebilir.
     /// </summary>
     public async Task<string> Tamamla(int documentId, Admin yapan)
     {
         var belge = await BelgeyiGetir(documentId);
         var eski = belge.Durum;
         belge.Tamamla(); // Onaylandı değilse Document hata fırlatır
-        _log.Ekle(yapan, AdminIslemTuru.BelgeTamamlandi, belge, $"{eski.GorunenAd()} → {belge.Durum.GorunenAd()}");
-        await _db.SaveChangesAsync();
+        belge.GoogleFormSirayaAl();
+        _islemKaydi.Ekle(yapan, AdminIslemTuru.BelgeTamamlandi, belge, $"{eski.GorunenAd()} → {belge.Durum.GorunenAd()}");
+        await KaydetYaDaHata();
 
-        var form = await GoogleFormaGonder(belge, yapan);
-        return "Belge tamamlandı. " + form;
+        _kuyruk.Ekle(new KuyrukIsi(KuyrukIsTuru.GoogleFormGonder, belge.Id, yapan.Id));
+        return "Belge tamamlandı. Bilgiler öğrencinin Google Form'una gönderiliyor; sonuç birkaç saniye içinde bu sayfada görünür.";
     }
 
-    /// <summary>Tamamlanmış belgenin bilgilerini Google Form'a (yeniden) gönderir.</summary>
+    /// <summary>Tamamlanmış belgenin bilgilerini Google Form'a yeniden gönderir (kuyruk üzerinden).</summary>
     public async Task<string> GoogleFormaGonder(int documentId, Admin yapan)
     {
         var belge = await BelgeyiGetir(documentId);
@@ -218,51 +207,16 @@ public class DocumentService
         {
             throw new InvalidOperationException("Sadece tamamlanmış belge Google Form'a gönderilir.");
         }
-        return await GoogleFormaGonder(belge, yapan);
-    }
-
-    private async Task<string> GoogleFormaGonder(Document belge, Admin yapan)
-    {
-        var url = belge.Student?.GoogleFormUrl;
-        if (string.IsNullOrWhiteSpace(url))
+        if (belge.GoogleFormBekliyorMu)
         {
-            belge.GoogleFormSonucuKaydet(false, "Öğrenci Google Form adresi girmemiş");
-            _log.Ekle(yapan, AdminIslemTuru.GoogleFormGonderildi, belge, "Gönderilmedi: öğrenci Google Form adresi girmemiş");
-            await _db.SaveChangesAsync();
-            return "Öğrenci Google Form adresi girmediği için form gönderilmedi.";
+            return "Bu belgenin gönderimi zaten sırada.";
         }
 
-        var sonuc = await _googleForm.GonderAsync(url, BasvuruOlustur(belge));
-        belge.GoogleFormSonucuKaydet(sonuc.Basarili, sonuc.Mesaj);
-        _log.Ekle(yapan, AdminIslemTuru.GoogleFormGonderildi, belge, (sonuc.Basarili ? "Başarılı: " : "Başarısız: ") + sonuc.Mesaj);
-        await _db.SaveChangesAsync();
-        return sonuc.Mesaj;
-    }
+        belge.GoogleFormSirayaAl();
+        await KaydetYaDaHata();
 
-    /// <summary>Forma gidecek bilgiler: belgeden okunan değer öncelikli, yoksa profil / staj formu.</summary>
-    public static StajBasvuru BasvuruOlustur(Document belge)
-    {
-        var o = belge.Student!;
-        var s = belge.StajBilgisi;
-        string? Okunan(string alan) =>
-            belge.OkunanAlanlar.FirstOrDefault(a => a.AlanAdi == alan)?.Deger is { Length: > 0 } d ? d : null;
-
-        return new StajBasvuru
-        {
-            AdSoyad = o.AdSoyad ?? string.Empty,
-            OgrenciNo = o.OgrenciNo ?? string.Empty,
-            TcKimlikNo = o.TcKimlikNo ?? string.Empty,
-            Uyruk = o.Uyruk,
-            DogumTarihi = o.DogumTarihi,
-            Bolum = o.Bolum,
-            Email = o.Email,
-            Telefon = o.Telefon,
-            IsyeriAdi = s?.IsyeriAdi ?? Okunan(Readers.Ek16Alanlari.IsyeriAdi),
-            OgretimYili = s?.Ek16TeslimYili ?? Okunan(Readers.Ek16Alanlari.Ek16TeslimYili),
-            StajBaslangic = s?.StajBaslangic ?? DateTime.MinValue,
-            StajBitis = s?.StajBitis ?? DateTime.MinValue,
-            StajGunSayisi = int.TryParse(Okunan(Readers.Ek16Alanlari.StajGunSayisi), out var gun) ? gun : 0
-        };
+        _kuyruk.Ekle(new KuyrukIsi(KuyrukIsTuru.GoogleFormGonder, belge.Id, yapan.Id));
+        return "Gönderim sıraya alındı; sonuç birkaç saniye içinde bu sayfada görünür.";
     }
 
     /// <summary>Admin'in elle durum değiştirmesi (Tamamlandı belgeler dahil).</summary>
@@ -282,9 +236,9 @@ public class DocumentService
         belge.DurumAta(yeniDurum, yapan.Rol); // Admin değilse Document hata fırlatır
         if (yapan is Admin admin && eski != yeniDurum)
         {
-            _log.Ekle(admin, AdminIslemTuru.DurumDegistirildi, belge, $"{eski.GorunenAd()} → {yeniDurum.GorunenAd()}");
+            _islemKaydi.Ekle(admin, AdminIslemTuru.DurumDegistirildi, belge, $"{eski.GorunenAd()} → {yeniDurum.GorunenAd()}");
         }
-        await _db.SaveChangesAsync();
+        await KaydetYaDaHata();
     }
 
     /// <summary>
@@ -305,94 +259,45 @@ public class DocumentService
             throw new UnauthorizedAccessException("Başka bir öğrencinin belgesini silemezsiniz.");
         }
 
-        if (File.Exists(belge.DosyaYolu))
-        {
-            File.Delete(belge.DosyaYolu);
-        }
-
         // Log FK'sız: belge silinse de "kim neyi sildi" kalır
         if (yapan is Admin admin)
         {
-            _log.Ekle(admin, AdminIslemTuru.BelgeSilindi, belge,
+            _islemKaydi.Ekle(admin, AdminIslemTuru.BelgeSilindi, belge,
                 $"Durumu: {belge.Durum.GorunenAd()}, dosya: {belge.DosyaTuru.ToString().ToUpperInvariant()}");
         }
 
-        // StajBilgisi, OkunanAlanlar ve Hatalar cascade ile birlikte silinir
+        // StajBilgisi, OkunanAlanlar ve Hatalar cascade ile birlikte silinir; dosya kayıt silindikten sonra
+        var dosya = belge.DosyaYolu;
         _db.Documents.Remove(belge);
-        await _db.SaveChangesAsync();
+        await KaydetYaDaHata();
+        _depo.Sil(dosya);
     }
 
     // ---------------- Yardımcılar ----------------
 
-    /// <summary>Boyut, uzantı ve dosya imzası kontrolleri. Sorun yoksa null döner.</summary>
-    private string? DosyaHatasi(IFormFile? dosya)
+    /// <summary>Kaydeder; belge bu arada başkası tarafından değiştirildiyse false döner (değişiklikler geri alınır).</summary>
+    private async Task<bool> EszamanliKaydet()
     {
-        if (dosya == null || !BoyutGecerliMi(dosya))
+        try
         {
-            return "Dosya boş ya da 10 MB'tan büyük";
+            await _db.SaveChangesAsync();
+            return true;
         }
-
-        if (!UzantiGecerliMi(dosya.FileName))
+        catch (DbUpdateConcurrencyException ex)
         {
-            return "Sadece Word (.doc, .docx), PDF, JPEG ve PNG dosyaları kabul edilir";
-        }
-
-        if (!ImzaGecerliMi(dosya))
-        {
-            return "Dosyanın içeriği uzantısıyla uyuşmuyor";
-        }
-
-        return null;
-    }
-
-    /// <summary>Dosyayı uploads klasörüne benzersiz (Guid) bir adla kaydeder.</summary>
-    private async Task<(string Yol, DosyaTuru Tur)> DosyayiKaydet(IFormFile dosya)
-    {
-        var uzanti = Path.GetExtension(dosya.FileName).ToLowerInvariant();
-        var klasor = Path.Combine(_env.ContentRootPath, "uploads");
-        Directory.CreateDirectory(klasor); // klasör yoksa oluşturur, varsa bir şey yapmaz
-
-        var tamYol = Path.Combine(klasor, $"{Guid.NewGuid()}{uzanti}");
-        using (var akis = new FileStream(tamYol, FileMode.Create))
-        {
-            await dosya.CopyToAsync(akis);
-        }
-
-        var tur = uzanti switch
-        {
-            ".doc" => DosyaTuru.Doc,
-            ".docx" => DosyaTuru.Docx,
-            ".pdf" => DosyaTuru.Pdf,
-            ".png" => DosyaTuru.Png,
-            _ => DosyaTuru.Jpeg // .jpg ve .jpeg
-        };
-        return (tamYol, tur);
-    }
-
-    private bool UzantiGecerliMi(string dosyaAdi)
-    {
-        var uzanti = Path.GetExtension(dosyaAdi).ToLowerInvariant();
-        return IzinliUzantilar.Contains(uzanti);
-    }
-
-    private bool ImzaGecerliMi(IFormFile dosya)
-    {
-        var uzanti = Path.GetExtension(dosya.FileName).ToLowerInvariant();
-        if (!DosyaImzalari.TryGetValue(uzanti, out var beklenen))
-        {
+            _log.LogWarning(ex, "Eşzamanlı değişiklik: kayıt reddedildi");
+            _db.ChangeTracker.Clear();
             return false;
         }
-
-        var baslik = new byte[beklenen.Length];
-        using var akis = dosya.OpenReadStream();
-        var okunan = akis.Read(baslik, 0, baslik.Length);
-
-        return okunan == beklenen.Length && baslik.SequenceEqual(beklenen);
     }
 
-    private bool BoyutGecerliMi(IFormFile dosya)
+    /// <summary>Admin işlemleri için: eşzamanlı değişiklikte controller'ın mesaj olarak göstereceği hata fırlatır.</summary>
+    private async Task KaydetYaDaHata()
     {
-        return dosya.Length > 0 && dosya.Length <= MaxDosyaBoyutu;
+        if (!await EszamanliKaydet())
+        {
+            throw new InvalidOperationException(EszamanlilikMesaji);
+        }
     }
 
     private async Task<Document> BelgeyiGetir(int documentId)

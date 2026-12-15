@@ -53,6 +53,9 @@ public class BelgeFiltresi
     /// <summary>true: forma gönderildi, false: gönderilmedi / başarısız</summary>
     public bool? GoogleForm { get; set; }
 
+    /// <summary>Liste sayfası (1'den başlar); filtre değil, BosMu'ya katılmaz</summary>
+    public int? Sayfa { get; set; }
+
     public bool BosMu =>
         Durum == null && string.IsNullOrWhiteSpace(OgrenciNo) && string.IsNullOrWhiteSpace(Bolum) &&
         BaslangicTarihi == null && BitisTarihi == null && string.IsNullOrWhiteSpace(AdSoyad) &&
@@ -126,20 +129,18 @@ public class IslemKaydiFiltresi
 
     public DateTime? BaslangicTarihi { get; set; }
     public DateTime? BitisTarihi { get; set; }
+    public int? Sayfa { get; set; }
 
     public bool GirisSekmesi => string.Equals(Sekme, "giris", StringComparison.OrdinalIgnoreCase);
 }
 
-/// <summary>İşlem kayıtları sayfasının modeli.</summary>
+/// <summary>İşlem kayıtları sayfasının modeli (seçili sekmeye göre biri dolu).</summary>
 public class IslemKayitlari
 {
     public IslemKaydiFiltresi Filtre { get; set; } = new();
-    public List<AdminLog> AdminIslemleri { get; set; } = new();
-    public List<LoginLog> GirisDenemeleri { get; set; } = new();
+    public SayfaliListe<AdminLog> AdminIslemleri { get; set; } = SayfaliListe<AdminLog>.Bos;
+    public SayfaliListe<LoginLog> GirisDenemeleri { get; set; } = SayfaliListe<LoginLog>.Bos;
 
     /// <summary>Listedeki belge Id'lerinden hâlâ var olanlar (silinmiş belgeye bağlantı verilmez)</summary>
     public HashSet<int> MevcutBelgeler { get; set; } = new();
-
-    /// <summary>Filtreye uyan toplam kayıt; sayfada en fazla <see cref="Services.AdminLogService.EnFazlaKayit"/> tanesi gösterilir.</summary>
-    public int Toplam { get; set; }
 }

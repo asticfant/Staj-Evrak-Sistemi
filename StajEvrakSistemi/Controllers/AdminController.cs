@@ -33,9 +33,8 @@ public class AdminController : Controller
     [HttpGet]
     public async Task<IActionResult> Belgeler([FromQuery] BelgeFiltresi filtre)
     {
-        var belgeler = await _sorgu.Listele(filtre);
         ViewData["Filtre"] = filtre;
-        return View(belgeler);
+        return View(await _sorgu.SayfaGetir(filtre));
     }
 
     /// <summary>Filtreye uyan belgeleri Excel'de açılabilen CSV olarak indirir.</summary>
@@ -58,9 +57,9 @@ public class AdminController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Tamamlananlar()
+    public async Task<IActionResult> Tamamlananlar(int? sayfa)
     {
-        var belgeler = await _sorgu.TamamlananlariListele();
+        var belgeler = await _sorgu.TamamlananlariListele(sayfa);
 
         // Ek-17 listesi formundaki seçenekler
         var ek17 = await _sorgu.TamamlananlariAlanlariylaGetir();
@@ -127,6 +126,12 @@ public class AdminController : Controller
         {
             await _belgeler.Sil(documentId, admin);
             TempData["Mesaj"] = "Belge silindi.";
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Eşzamanlı değişiklik: belge silinmedi, detayda kalınır
+            TempData["Mesaj"] = ex.Message;
+            return RedirectToAction(nameof(BelgeDetay), new { documentId });
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or KeyNotFoundException)
         {
@@ -252,6 +257,16 @@ public class AdminController : Controller
             TempData["Mesaj"] = ex.Message;
         }
         return RedirectToAction(nameof(BelgeDetay), new { documentId });
+    }
+
+    /// <summary>Kurucu admin başka bir admini pasif / aktif yapar (kendi şifresiyle).</summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AdminDurumu(int adminId, bool aktif, string? mevcutSifre)
+    {
+        var sonuc = await _auth.AdminDurumuDegistir(await AktifAdmin(), adminId, aktif, mevcutSifre);
+        TempData["Mesaj"] = sonuc.Mesaj;
+        return RedirectToAction(nameof(Yoneticiler));
     }
 
     // ---------------- İşlem kayıtları (denetim izi) ----------------

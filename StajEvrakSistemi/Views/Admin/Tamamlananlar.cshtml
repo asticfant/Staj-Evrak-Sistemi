@@ -1,4 +1,4 @@
-@model List<Document>
+@model SayfaliListe<Document>
 @{
     ViewData["Title"] = "Tamamlananlar";
 }
@@ -58,4 +58,5 @@
     </form>
 }
 
-<partial name="_BelgeTablosu" model="Model" />
+<partial name="_BelgeTablosu" model="Model.Kayitlar" />
+<partial name="_Sayfalama" model="Model" />
