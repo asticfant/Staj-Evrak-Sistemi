@@ -69,8 +69,13 @@ public class Ek17Generator
             fazla.Delete(); // şablondaki boş "Sayfa2"
         }
 
+        // Listede her öğrenci bir kez yer alır: birden çok tamamlanmış Ek-16'sı varsa en son yüklenen
+        var ogrenciBasina = liste
+            .GroupBy(b => b.StudentId)
+            .Select(g => g.OrderByDescending(b => b.YuklenmeTarihi).First());
+
         // Bölüm başına bir sayfa
-        var gruplar = liste
+        var gruplar = ogrenciBasina
             .GroupBy(BolumAdi)
             .OrderBy(g => g.Key, StringComparer.Create(Tr, true));
 
@@ -177,6 +182,10 @@ public class Ek17Generator
         var isletme = s.Cell(satir, Isletme);
         isletme.Value = string.Join(" - ", new[] { isletmeAdi, isletmeAdresi }.Where(x => !string.IsNullOrWhiteSpace(x)));
         isletme.Style.Alignment.WrapText = true;
+
+        // Şablonda satır yüksekliği tek satırlık (12.6); uzun adres ya da "T.C. No + uyruk" sığsın diye büyüt
+        var satirSayisi = Math.Max(yabanci ? 2 : 1, (int)Math.Ceiling(isletme.GetString().Length / 32.0));
+        s.Row(satir).Height = Math.Max(12.6, satirSayisi * 11.5);
     }
 
     // ---------------- Yardımcılar ----------------
