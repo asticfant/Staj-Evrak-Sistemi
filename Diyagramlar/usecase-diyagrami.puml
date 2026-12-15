@@ -26,6 +26,7 @@ rectangle "Staj Evrak Doğrulama Sistemi" {
   usecase "Raporları görüntüle /\nCSV'ye aktar" as UC16
   usecase "Admin hesabı oluştur" as UC17
   usecase "Bilgileri Google Form'a\ngönder" as UC18
+  usecase "İşlem kayıtlarını ve\ngiriş denemelerini görüntüle" as UC19
 }
 
 S --> UC0
@@ -45,6 +46,7 @@ S --> UC14
 S --> UC15
 A --> UC16
 A --> UC17
+A --> UC19
 UC11 ..> UC18 : <<include>>
 UC15 ..> UC5 : <<include>>
 
