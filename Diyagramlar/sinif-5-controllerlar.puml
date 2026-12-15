@@ -35,6 +35,7 @@ package "Controllers" {
     + Ek17(documentId : int)
     + Ek17Liste(bolum, ogretimYili, duzenleyen, telefon)
     + GoogleFormGonder(documentId : int)
+    + IslemKayitlari(filtre : IslemKaydiFiltresi)
   }
 }
 
@@ -53,6 +54,7 @@ package "Services (detayı Diyagram 3 ve 4'te)" {
   class BelgeSorguService <<ref>>
   class DatasetImportService <<ref>>
   class Ek17Generator <<ref>>
+  class AdminLogService <<ref>>
 }
 
 AccountController ..> AuthService
@@ -67,6 +69,7 @@ AdminController ..> BelgeSorguService
 AdminController ..> DocumentService
 AdminController ..> DatasetImportService
 AdminController ..> Ek17Generator
+AdminController ..> AdminLogService : işlem kaydı / listeleme
 
 note bottom of AccountController
   Giriş yapmamış kullanıcı → Giris()

@@ -15,10 +15,12 @@ public class AdminController : Controller
     private readonly DocumentService _belgeler;
     private readonly DatasetImportService _veriSeti;
     private readonly Ek17Generator _ek17;
+    private readonly AdminLogService _log;
 
     public AdminController(AuthService auth, BelgeSorguService sorgu, DocumentService belgeler,
-        DatasetImportService veriSeti, Ek17Generator ek17)
+        DatasetImportService veriSeti, Ek17Generator ek17, AdminLogService log)
     {
+        _log = log;
         _auth = auth;
         _sorgu = sorgu;
         _belgeler = belgeler;
@@ -42,6 +44,8 @@ public class AdminController : Controller
     {
         var belgeler = await _sorgu.Listele(filtre);
         var csv = RaporCsv.Olustur(belgeler);
+        await _log.KaydetAsync(await AktifAdmin(), AdminIslemTuru.CsvIndirildi,
+            aciklama: $"{belgeler.Count} belge{(filtre.BosMu ? "" : " (filtreli)")}");
         return File(csv, "text/csv; charset=utf-8", $"belgeler_{DateTime.Now:yyyyMMdd_HHmm}.csv");
     }
 
@@ -74,6 +78,7 @@ public class AdminController : Controller
         {
             return NotFound();
         }
+        detay.IslemGecmisi = await _log.BelgeGecmisi(documentId);
         return View(detay);
     }
 
@@ -140,6 +145,8 @@ public class AdminController : Controller
     public async Task<IActionResult> VeriSetiYukle(IFormFile dosya)
     {
         var sonuc = await _veriSeti.ExceldenAktar(dosya);
+        await _log.KaydetAsync(await AktifAdmin(), AdminIslemTuru.VeriSetiYuklendi,
+            aciklama: $"{dosya?.FileName}: {sonuc.EklenenSayisi} kayıt eklendi, {sonuc.AtlananSayisi} atlandı");
         return View(sonuc);
     }
 
@@ -191,6 +198,7 @@ public class AdminController : Controller
         {
             var dosya = _ek17.Olustur(new[] { detay.Belge }, new Ek17Secenekleri());
             var ad = Ek17Generator.DosyaAdi(detay.Belge.Student?.OgrenciNo ?? detay.Belge.Id.ToString(), null);
+            await _log.KaydetAsync(await AktifAdmin(), AdminIslemTuru.Ek17Indirildi, detay.Belge, "Tek öğrencilik liste");
             return File(dosya, XlsxMime, ad);
         }
         catch (InvalidOperationException ex)
@@ -223,7 +231,11 @@ public class AdminController : Controller
             Duzenleyen = duzenleyen?.Trim(),
             Telefon = telefon?.Trim()
         };
-        return File(_ek17.Olustur(belgeler, secenekler), XlsxMime, Ek17Generator.DosyaAdi(bolum, ogretimYili));
+        var dosya = _ek17.Olustur(belgeler, secenekler);
+        await _log.KaydetAsync(await AktifAdmin(), AdminIslemTuru.Ek17Indirildi,
+            aciklama: $"{(string.IsNullOrWhiteSpace(bolum) ? "Tüm bölümler" : bolum)}, " +
+                      $"{(string.IsNullOrWhiteSpace(ogretimYili) ? "tüm yıllar" : ogretimYili)}, {belgeler.Count} belge");
+        return File(dosya, XlsxMime, Ek17Generator.DosyaAdi(bolum, ogretimYili));
     }
 
     /// <summary>Tamamlanmış belgenin bilgilerini öğrencinin Google Form'una yeniden gönderir.</summary>
@@ -233,13 +245,22 @@ public class AdminController : Controller
     {
         try
         {
-            TempData["Mesaj"] = await _belgeler.GoogleFormaGonder(documentId);
+            TempData["Mesaj"] = await _belgeler.GoogleFormaGonder(documentId, await AktifAdmin());
         }
         catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
         {
             TempData["Mesaj"] = ex.Message;
         }
         return RedirectToAction(nameof(BelgeDetay), new { documentId });
+    }
+
+    // ---------------- İşlem kayıtları (denetim izi) ----------------
+
+    /// <summary>Admin işlemleri ve giriş denemeleri; filtreli, en yeni üstte.</summary>
+    [HttpGet]
+    public async Task<IActionResult> IslemKayitlari([FromQuery] IslemKaydiFiltresi filtre)
+    {
+        return View(await _log.Listele(filtre));
     }
 
     private const string XlsxMime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";

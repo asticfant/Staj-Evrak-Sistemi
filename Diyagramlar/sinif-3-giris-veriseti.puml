@@ -9,6 +9,7 @@ package "Models (detayı Diyagram 1'de)" {
   class Student <<ref>>
   class Admin <<ref>>
   class LoginLog <<ref>>
+  class AdminLogService <<ref>>
   class VeriSetiKaydi <<ref>>
 }
 
@@ -87,6 +88,7 @@ AuthService ..> GirisSonucu
 AuthService ..> User
 AuthService ..> Student : kayıtta oluşturur
 AuthService ..> LoginLog
+AuthService ..> AdminLogService : admin oluşturma kaydı
 
 ProfilService ..> Student
 ProfilService ..> ProfilFormu

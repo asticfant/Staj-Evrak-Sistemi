@@ -87,6 +87,18 @@ entity "LoginLogs" as Logs {
   * BasariliMi : bool
 }
 
+entity "AdminLoglari" as AdminLog {
+  * Id : int <<PK>>
+  --
+  * AdminId : int
+  * AdminKullaniciAdi : string
+  * Islem : string
+  DocumentId : int <<index>>
+  BelgeOzeti : string
+  Aciklama : string
+  * Tarih : datetime <<index>>
+}
+
 entity "VeriSetiKayitlari" as VeriSeti {
   * Id : int <<PK>>
   --
@@ -109,6 +121,8 @@ Documents ||--|| Staj : "içerir"
 Documents ||--o{ Okunan : "okunur"
 Documents ||--o{ Issues : "raporlanır"
 Users .. Logs : "KullaniciAdi\n(FK yok)"
+Users .. AdminLog : "AdminId\n(FK yok)"
+Documents .. AdminLog : "DocumentId\n(FK yok)"
 Users .. VeriSeti : "OgrenciNo\n(FK yok, admin karşılaştırması)"
 
 note right of Users

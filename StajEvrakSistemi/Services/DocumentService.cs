@@ -30,9 +30,12 @@ public class DocumentService
     private readonly BelgeIslemeService _isleme;
     private readonly IWebHostEnvironment _env;
     private readonly GoogleFormIntegrationService _googleForm;
+    private readonly AdminLogService _log;
 
-    public DocumentService(AppDbContext db, BelgeIslemeService isleme, IWebHostEnvironment env, GoogleFormIntegrationService googleForm)
+    public DocumentService(AppDbContext db, BelgeIslemeService isleme, IWebHostEnvironment env,
+        GoogleFormIntegrationService googleForm, AdminLogService log)
     {
+        _log = log;
         _db = db;
         _isleme = isleme;
         _env = env;
@@ -198,36 +201,40 @@ public class DocumentService
     public async Task<string> Tamamla(int documentId, Admin yapan)
     {
         var belge = await BelgeyiGetir(documentId);
+        var eski = belge.Durum;
         belge.Tamamla(); // Onaylandı değilse Document hata fırlatır
+        _log.Ekle(yapan, AdminIslemTuru.BelgeTamamlandi, belge, $"{eski.GorunenAd()} → {belge.Durum.GorunenAd()}");
         await _db.SaveChangesAsync();
 
-        var form = await GoogleFormaGonder(belge);
+        var form = await GoogleFormaGonder(belge, yapan);
         return "Belge tamamlandı. " + form;
     }
 
     /// <summary>Tamamlanmış belgenin bilgilerini Google Form'a (yeniden) gönderir.</summary>
-    public async Task<string> GoogleFormaGonder(int documentId)
+    public async Task<string> GoogleFormaGonder(int documentId, Admin yapan)
     {
         var belge = await BelgeyiGetir(documentId);
         if (belge.Durum != DocumentDurum.Tamamlandi)
         {
             throw new InvalidOperationException("Sadece tamamlanmış belge Google Form'a gönderilir.");
         }
-        return await GoogleFormaGonder(belge);
+        return await GoogleFormaGonder(belge, yapan);
     }
 
-    private async Task<string> GoogleFormaGonder(Document belge)
+    private async Task<string> GoogleFormaGonder(Document belge, Admin yapan)
     {
         var url = belge.Student?.GoogleFormUrl;
         if (string.IsNullOrWhiteSpace(url))
         {
             belge.GoogleFormSonucuKaydet(false, "Öğrenci Google Form adresi girmemiş");
+            _log.Ekle(yapan, AdminIslemTuru.GoogleFormGonderildi, belge, "Gönderilmedi: öğrenci Google Form adresi girmemiş");
             await _db.SaveChangesAsync();
             return "Öğrenci Google Form adresi girmediği için form gönderilmedi.";
         }
 
         var sonuc = await _googleForm.GonderAsync(url, BasvuruOlustur(belge));
         belge.GoogleFormSonucuKaydet(sonuc.Basarili, sonuc.Mesaj);
+        _log.Ekle(yapan, AdminIslemTuru.GoogleFormGonderildi, belge, (sonuc.Basarili ? "Başarılı: " : "Başarısız: ") + sonuc.Mesaj);
         await _db.SaveChangesAsync();
         return sonuc.Mesaj;
     }
@@ -271,7 +278,12 @@ public class DocumentService
             throw new InvalidOperationException("Sadece onaylanmış belge tamamlanabilir.");
         }
 
+        var eski = belge.Durum;
         belge.DurumAta(yeniDurum, yapan.Rol); // Admin değilse Document hata fırlatır
+        if (yapan is Admin admin && eski != yeniDurum)
+        {
+            _log.Ekle(admin, AdminIslemTuru.DurumDegistirildi, belge, $"{eski.GorunenAd()} → {yeniDurum.GorunenAd()}");
+        }
         await _db.SaveChangesAsync();
     }
 
@@ -296,6 +308,13 @@ public class DocumentService
         if (File.Exists(belge.DosyaYolu))
         {
             File.Delete(belge.DosyaYolu);
+        }
+
+        // Log FK'sız: belge silinse de "kim neyi sildi" kalır
+        if (yapan is Admin admin)
+        {
+            _log.Ekle(admin, AdminIslemTuru.BelgeSilindi, belge,
+                $"Durumu: {belge.Durum.GorunenAd()}, dosya: {belge.DosyaTuru.ToString().ToUpperInvariant()}");
         }
 
         // StajBilgisi, OkunanAlanlar ve Hatalar cascade ile birlikte silinir

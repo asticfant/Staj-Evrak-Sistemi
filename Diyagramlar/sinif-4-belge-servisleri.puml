@@ -17,13 +17,19 @@ package "Services" {
     + StajBilgisiDuzelt(documentId : int, staj : StajBilgisi, student : Student) : YuklemeSonucu
     + BelgeDegistir(documentId : int, dosya, neden : string, student : Student) : YuklemeSonucu
     + Tamamla(documentId : int, yapan : Admin) : string
-    + GoogleFormaGonder(documentId : int) : string
+    + GoogleFormaGonder(documentId : int, yapan : Admin) : string
     + {static} BasvuruOlustur(belge : Document) : StajBasvuru
     + DurumGuncelle(documentId : int, yeniDurum : DocumentDurum, yapan : User)
     + Sil(documentId : int, yapan : User)
     - UzantiGecerliMi(dosyaAdi : string) : bool
     - ImzaGecerliMi(dosya) : bool
     - BoyutGecerliMi(dosya) : bool
+  }
+  class AdminLogService {
+    + Ekle(yapan : Admin, islem : AdminIslemTuru, belge : Document?, aciklama : string?)
+    + KaydetAsync(yapan, islem, belge, aciklama)
+    + BelgeGecmisi(documentId : int) : List<AdminLog>
+    + Listele(filtre : IslemKaydiFiltresi) : IslemKayitlari
   }
   class BelgeSorguService {
     + Listele(filtre : BelgeFiltresi) : List<Document>
@@ -103,6 +109,7 @@ GoogleFormIntegrationService ..> StajBasvuru
 GoogleFormIntegrationService ..> FormGonderimSonucu
 BelgeSorguService ..> RaporOzeti
 DocumentService ..> Document
+DocumentService ..> AdminLogService : tamamla / durum / sil /\nGoogle Form kaydı
 DocumentService ..> StajBilgisi
 
 BelgeSorguService ..> BelgeFiltresi

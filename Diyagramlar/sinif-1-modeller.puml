@@ -29,6 +29,16 @@ package "Enums" {
     FormatHatasi
     Uyari
   }
+  enum AdminIslemTuru {
+    BelgeTamamlandi
+    DurumDegistirildi
+    BelgeSilindi
+    GoogleFormGonderildi
+    AdminOlusturuldu
+    VeriSetiYuklendi
+    Ek17Indirildi
+    CsvIndirildi
+  }
 }
 
 package "Models" {
@@ -135,6 +145,17 @@ package "Models" {
     + BasariliMi : bool
   }
 
+  class AdminLog {
+    + Id : int
+    + AdminId : int
+    + AdminKullaniciAdi : string
+    + Islem : AdminIslemTuru
+    + DocumentId : int?
+    + BelgeOzeti : string?
+    + Aciklama : string?
+    + Tarih : DateTime
+  }
+
   class VeriSetiKaydi {
     + Id : int
     + AdSoyad : string
@@ -192,6 +213,16 @@ note bottom of VeriSetiKaydi
   Kullanıcı hesabı DEĞİLDİR, sadece
   admin tarafı karşılaştırma içindir.
   Belgeyle OgrenciNo üzerinden eşleşir.
+end note
+
+AdminLog --> AdminIslemTuru
+AdminLog ..> Admin : AdminId (FK yok)
+AdminLog ..> Document : DocumentId (FK yok)
+
+note bottom of AdminLog
+  Denetim izi: kim, ne zaman, hangi belgeye, ne yaptı.
+  FK yok: belge silinse de kayıt kalır; admin adı ve
+  belge özeti kayıt anında kopyalanır.
 end note
 
 note bottom of LoginLog

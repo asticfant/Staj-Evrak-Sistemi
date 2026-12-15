@@ -20,6 +20,7 @@ Programlama Laboratuvarı III – 2026-2027 Güz dönemi projesi.
 | Admin raporları, filtreleme, CSV | `Admin/Raporlar`, `Admin/Belgeler` |
 | Belge değiştirme (şifre ile) + 2. onay (admin) | Öğrenci rapor sayfası, admin belge detayı |
 | Admin hesabı oluşturma | `Admin/Yoneticiler` |
+| Admin işlem kayıtları (kim, ne zaman, hangi belgeye, ne yaptı) ve giriş denemeleri; belge detayında işlem geçmişi | `Services/AdminLogService.cs`, `Admin/IslemKayitlari` |
 
 ## Çalıştırma
 1. Projeyi Visual Studio ile aç (`StajEvrakSistemi/StajEvrakSistemi.slnx`).
@@ -60,6 +61,7 @@ Belgeler `Araclar/ek16_uret/` altındaki Python betikleriyle yeniden üretilebil
    (onaylar dolu), `Ek16_08_Burak_Yildiz.pdf` (kaşe yok), `Ek16_02_Fatma_Demir.pdf` (5'ten az mühendis uyarısı).
 10. Admin → **Raporlar**: durum, bölüm, en sık hatalar; **Belgeler** → filtrele → CSV.
 11. Güvenlik: adı `.pdf` yapılmış `.txt` dosyası reddedilir; öğrenci `/Admin/Belgeler` açınca 403; 5 yanlış şifrede hesap kilitlenir.
+12. Admin → **İşlem kayıtları**: yukarıdaki tamamlama, Google Form ve Ek-17 işlemleri adminin adıyla listelenir; **Giriş denemeleri** sekmesinde 11. adımdaki hatalı girişler görünür.
 
 ## Sayfalar
 | Rol | Sayfa | Adres |
@@ -73,6 +75,7 @@ Belgeler `Araclar/ek16_uret/` altındaki Python betikleriyle yeniden üretilebil
 | Admin | Yöneticiler (admin hesabı oluşturma) | `/Admin/Yoneticiler` |
 | Admin | Raporlar, belge listesini CSV'ye aktarma | `/Admin/Raporlar`, `/Admin/BelgelerCsv` |
 | Admin | Ek-17 listesi (tek öğrenci / bölüm), Google Form'a tekrar gönderme | `/Admin/Ek17?documentId=..`, `/Admin/Ek17Liste?bolum=..&ogretimYili=..` |
+| Admin | İşlem kayıtları ve giriş denemeleri | `/Admin/IslemKayitlari`, `/Admin/IslemKayitlari?Sekme=giris` |
 
 Tasarım `wwwroot/css/site.css` (Bootstrap üzerine), tarayıcı tarafı kontroller `wwwroot/js/site.js`.
 Yazı tipleri (IBM Plex) ve Bootstrap Icons `wwwroot/lib` içinde; internet olmadan da çalışır.
@@ -82,7 +85,7 @@ Yazı tipleri (IBM Plex) ve Bootstrap Icons `wwwroot/lib` içinde; internet olma
 |---|---|
 | `Models` | Veritabanı sınıfları ve enumlar |
 | `Data` | `AppDbContext`, `DbSeeder` |
-| `Services` | İş mantığı (giriş, belge, karşılaştırma, Bölüm 6 kuralları, veri seti, rapor, Ek-17, Google Form) |
+| `Services` | İş mantığı (giriş, belge, karşılaştırma, Bölüm 6 kuralları, veri seti, rapor, Ek-17, Google Form, işlem kayıtları) |
 | `Readers` | Belge okuyucular: Word, PDF ve OCR (taranmış belge) tabloları çıkarır, `Ek16FormCozumleyici` alanlara çevirir |
 | `Sablonlar` | Ek-17 (Staj Başvuru Listesi) Excel şablonu |
 | `tessdata` | OCR Türkçe dil modeli |

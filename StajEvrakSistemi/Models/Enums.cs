@@ -46,3 +46,32 @@ public enum IssueTuru
     FormatHatasi,
     Uyari
 }
+
+/// <summary>Admin işlem kaydındaki (AdminLog) işlem türleri.</summary>
+public enum AdminIslemTuru
+{
+    BelgeTamamlandi,
+    DurumDegistirildi,
+    BelgeSilindi,
+    GoogleFormGonderildi,
+    AdminOlusturuldu,
+    VeriSetiYuklendi,
+    Ek17Indirildi,
+    CsvIndirildi
+}
+
+public static class AdminIslemAdlari
+{
+    public static string GorunenAd(this AdminIslemTuru islem) => islem switch
+    {
+        AdminIslemTuru.BelgeTamamlandi => "Belge tamamlandı",
+        AdminIslemTuru.DurumDegistirildi => "Durum değiştirildi",
+        AdminIslemTuru.BelgeSilindi => "Belge silindi",
+        AdminIslemTuru.GoogleFormGonderildi => "Google Form'a gönderildi",
+        AdminIslemTuru.AdminOlusturuldu => "Admin hesabı oluşturuldu",
+        AdminIslemTuru.VeriSetiYuklendi => "Veri seti yüklendi",
+        AdminIslemTuru.Ek17Indirildi => "Ek-17 indirildi",
+        AdminIslemTuru.CsvIndirildi => "Belge listesi (CSV) indirildi",
+        _ => islem.ToString()
+    };
+}
