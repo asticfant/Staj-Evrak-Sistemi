@@ -12,6 +12,12 @@ entity "Users (TPH)" as Users {
   * Rol : string
   * HataliGirisSayisi : int
   KilitBitisZamani : datetime
+  * AktifMi : bool
+  * GuvenlikDamgasi : string
+  * SifreDegistirmeli : bool
+  --
+  Admin alanı (Student için NULL)
+  KurucuMu : bool
   --
   Student alanları (Admin için NULL)
   AdSoyad : string
@@ -42,6 +48,8 @@ entity "Documents" as Documents {
   * GoogleFormGonderildi : bool
   GoogleFormDurumu : string
   GoogleFormTarihi : datetime
+  * Surum : guid <<concurrency>>
+  * IslemBekliyor : bool
 }
 
 entity "StajBilgileri" as Staj {

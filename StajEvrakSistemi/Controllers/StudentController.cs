@@ -10,6 +10,7 @@ namespace StajEvrakSistemi.Controllers;
 
 /// <summary>Sadece Student rolündeki kullanıcılar erişebilir (Gereksinim 4.2).</summary>
 [Authorize(Roles = nameof(UserRole.Student))]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)] // kişisel veri: sayfalar önbelleğe alınmaz
 public class StudentController : Controller
 {
     private readonly AuthService _auth;

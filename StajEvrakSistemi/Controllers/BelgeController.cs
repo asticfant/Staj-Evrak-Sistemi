@@ -12,6 +12,9 @@ namespace StajEvrakSistemi.Controllers;
 /// buradan yalnızca adminler ve belgenin sahibi öğrenci açabilir. Admin açışı işlem kaydına yazılır (kişisel veri erişimi).
 /// </summary>
 [Authorize]
+// Kişisel veri içeren dosya tarayıcı önbelleğine yazılmasın: ortak bilgisayarda çıkış yapıldıktan sonra
+// (ya da aynı tarayıcıda başka hesapla) önbellekten açılamasın
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class BelgeController : Controller
 {
     private readonly AppDbContext _db;

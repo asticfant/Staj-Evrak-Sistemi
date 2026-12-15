@@ -8,6 +8,7 @@ namespace StajEvrakSistemi.Controllers;
 
 /// <summary>Sadece Admin rolündeki kullanıcılar erişebilir (Gereksinim 4.2 / 4.7).</summary>
 [Authorize(Roles = nameof(UserRole.Admin))]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)] // kişisel veri: sayfalar ve indirmeler önbelleğe alınmaz
 public class AdminController : Controller
 {
     private readonly AuthService _auth;

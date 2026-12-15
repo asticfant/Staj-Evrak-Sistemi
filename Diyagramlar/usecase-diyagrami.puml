@@ -27,6 +27,9 @@ rectangle "Staj Evrak Doğrulama Sistemi" {
   usecase "Admin hesabı oluştur" as UC17
   usecase "Bilgileri Google Form'a\ngönder" as UC18
   usecase "İşlem kayıtlarını ve\ngiriş denemelerini görüntüle" as UC19
+  usecase "Admini pasif / aktif yap\n(sadece kurucu admin)" as UC20
+  usecase "Şifre değiştir" as UC21
+  usecase "Yüklenen belgeyi aç" as UC22
 }
 
 S --> UC0
@@ -47,6 +50,11 @@ S --> UC15
 A --> UC16
 A --> UC17
 A --> UC19
+A --> UC20
+S --> UC21
+A --> UC21
+S --> UC22
+A --> UC22
 UC11 ..> UC18 : <<include>>
 UC15 ..> UC5 : <<include>>
 
