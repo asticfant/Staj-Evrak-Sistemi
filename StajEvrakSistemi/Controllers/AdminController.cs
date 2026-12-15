@@ -57,6 +57,12 @@ public class AdminController : Controller
     public async Task<IActionResult> Tamamlananlar()
     {
         var belgeler = await _sorgu.TamamlananlariListele();
+
+        // Ek-17 listesi formundaki seçenekler
+        var ek17 = await _sorgu.TamamlananlariAlanlariylaGetir();
+        ViewBag.Bolumler = ek17.Select(Ek17Generator.BolumAdi).Distinct().OrderBy(b => b).ToList();
+        ViewBag.OgretimYillari = ek17.Select(Ek17Generator.OgretimYili).OfType<string>()
+            .Distinct().OrderByDescending(y => y).ToList();
         return View(belgeler);
     }
 
@@ -169,7 +175,9 @@ public class AdminController : Controller
 
     // ---------------- Final ----------------
 
-    /// <summary>Tamamlanmış belgenin Ek-17 (Staj Sicil Fişi) dosyasını indirir.</summary>
+    /// <summary>
+    /// Tek öğrencilik Ek-17 (Staj Başvuru Listesi): belge detayından, yalnızca bu öğrencinin satırıyla.
+    /// </summary>
     [HttpGet]
     public async Task<IActionResult> Ek17(int documentId)
     {
@@ -181,8 +189,9 @@ public class AdminController : Controller
 
         try
         {
-            var dosya = _ek17.Olustur(detay.Belge);
-            return File(dosya, DocxMime, Ek17Generator.DosyaAdi(detay.Belge));
+            var dosya = _ek17.Olustur(new[] { detay.Belge }, new Ek17Secenekleri());
+            var ad = Ek17Generator.DosyaAdi(detay.Belge.Student?.OgrenciNo ?? detay.Belge.Id.ToString(), null);
+            return File(dosya, XlsxMime, ad);
         }
         catch (InvalidOperationException ex)
         {
@@ -191,17 +200,30 @@ public class AdminController : Controller
         }
     }
 
-    /// <summary>Bütün tamamlanmış belgelerin Ek-17'leri tek ZIP dosyasında.</summary>
+    /// <summary>
+    /// Ek-17 (MF-OGR-EK-17) Staj Başvuru Listesi: tamamlanmış belgelerden, seçilen bölüm ve öğretim yılı için
+    /// Excel listesi. Bölüm seçilmezse her bölüm ayrı sayfada.
+    /// </summary>
     [HttpGet]
-    public async Task<IActionResult> Ek17Toplu()
+    public async Task<IActionResult> Ek17Liste(string? bolum, string? ogretimYili, string? duzenleyen, string? telefon)
     {
-        var belgeler = await _sorgu.TamamlananlariAlanlariylaGetir();
+        var belgeler = (await _sorgu.TamamlananlariAlanlariylaGetir())
+            .Where(b => string.IsNullOrWhiteSpace(bolum) || Ek17Generator.BolumAdi(b) == bolum)
+            .Where(b => string.IsNullOrWhiteSpace(ogretimYili) || Ek17Generator.OgretimYili(b) == ogretimYili)
+            .ToList();
         if (belgeler.Count == 0)
         {
-            TempData["Mesaj"] = "Tamamlanmış belge yok.";
+            TempData["Mesaj"] = "Seçilen bölüm / öğretim yılı için tamamlanmış belge yok.";
             return RedirectToAction(nameof(Tamamlananlar));
         }
-        return File(_ek17.TopluOlustur(belgeler), "application/zip", $"Ek17_{DateTime.Now:yyyyMMdd}.zip");
+
+        var secenekler = new Ek17Secenekleri
+        {
+            OgretimYili = ogretimYili,
+            Duzenleyen = duzenleyen?.Trim(),
+            Telefon = telefon?.Trim()
+        };
+        return File(_ek17.Olustur(belgeler, secenekler), XlsxMime, Ek17Generator.DosyaAdi(bolum, ogretimYili));
     }
 
     /// <summary>Tamamlanmış belgenin bilgilerini öğrencinin Google Form'una yeniden gönderir.</summary>
@@ -220,7 +242,7 @@ public class AdminController : Controller
         return RedirectToAction(nameof(BelgeDetay), new { documentId });
     }
 
-    private const string DocxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    private const string XlsxMime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     // ---------------- Yardımcılar ----------------
 
