@@ -33,7 +33,7 @@ package "Controllers" {
     + Yoneticiler()
     + Yoneticiler(form : AdminFormu)
     + Ek17(documentId : int)
-    + Ek17Toplu()
+    + Ek17Liste(bolum, ogretimYili, duzenleyen, telefon)
     + GoogleFormGonder(documentId : int)
   }
 }

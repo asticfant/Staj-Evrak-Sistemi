@@ -20,7 +20,7 @@ rectangle "Staj Evrak Doğrulama Sistemi" {
   usecase "Belge detayı ve veri seti\nkarşılaştırmasını incele" as UC10
   usecase "Belgeyi tamamla" as UC11
   usecase "Belgeyi güncelle / sil" as UC12
-  usecase "Ek-17 oluştur\n(tek / toplu ZIP)" as UC13
+  usecase "Ek-17 Staj Başvuru\nListesi oluştur (Excel)" as UC13
   usecase "Google Form adresi gir" as UC14
   usecase "Belgeyi değiştir\n(şifre ile)" as UC15
   usecase "Raporları görüntüle /\nCSV'ye aktar" as UC16

@@ -199,12 +199,12 @@
             </form>
 
             <div class="islem">
-                <h3>Ek-17 (Staj Sicil Fişi)</h3>
+                <h3>Ek-17 (Staj Başvuru Listesi)</h3>
                 @if (belge.Durum == DocumentDurum.Tamamlandi)
                 {
-                    <p>Ek-16'dan okunan bilgilerle doldurulmuş Word dosyası. Değerlendirme bölümünü işveren doldurur.</p>
+                    <p>Bu öğrencinin satırıyla Ek-17 Excel listesi. Bölümün toplu listesi <a asp-action="Tamamlananlar">Tamamlananlar</a> sayfasından alınır.</p>
                     <a class="btn btn-outline-primary w-100" asp-action="Ek17" asp-route-documentId="@belge.Id">
-                        <i class="bi bi-file-earmark-word me-1"></i>Ek-17 indir
+                        <i class="bi bi-file-earmark-excel me-1"></i>Ek-17 indir
                     </a>
                 }
                 else

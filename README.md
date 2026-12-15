@@ -16,7 +16,7 @@ Programlama Laboratuvarı III – 2026-2027 Güz dönemi projesi.
 | Belge ↔ form ↔ veri seti karşılaştırması | `Services/ComparisonService` |
 | 6.1–6.5 kuralları (adres/telefon/e-posta, kimlik, tarihler ve staj günü, onay/imza/kaşe, mühendis sayısı) | `Services/BelgeKurallari.cs`, resmi tatiller `appsettings.json` |
 | Google Form: adres kontrolü (pop-up), Tamamlandı olunca otomatik gönderim | `Services/GoogleFormService.cs`, Profil sayfası |
-| Ek-17 (Staj Sicil Fişi) üretimi, tek tek ya da toplu ZIP | `Services/Ek17Generator.cs`, şablon `Sablonlar/` |
+| Ek-17 (MF-OGR-EK-17 Staj Başvuru Listesi) Excel üretimi: bölüm / öğretim yılı seçilerek toplu liste ya da tek öğrenci | `Services/Ek17Generator.cs`, şablon `Sablonlar/` |
 | Admin raporları, filtreleme, CSV | `Admin/Raporlar`, `Admin/Belgeler` |
 | Belge değiştirme (şifre ile) + 2. onay (admin) | Öğrenci rapor sayfası, admin belge detayı |
 | Admin hesabı oluşturma | `Admin/Yoneticiler` |
@@ -55,7 +55,7 @@ Belgeler `Araclar/ek16_uret/` altındaki Python betikleriyle yeniden üretilebil
 6. Staj bilgisini düzelt, mühendis sayısı 8 → **Onaylandı** (sistem onayı = 1. onay).
 7. **Belgeyi değiştir**: `Taranmis/Ek16_01_Ahmet_Yilmaz_tarama.jpg` seç, şifreyi gir → OCR ile okunur, yine Onaylandı.
    Admin detayında "onaylanmışken değiştirildi" ve "OCR ile okundu" görünür.
-8. Admin → belge detayı → **Onayla ve tamamla** (2. onay) → bilgiler Google Form'a gönderilir; **Ek-17 indir**.
+8. Admin → belge detayı → **Onayla ve tamamla** (2. onay) → bilgiler Google Form'a gönderilir; **Ek-17 indir**; bölümün toplu listesi **Tamamlananlar** sayfasından (bölüm, öğretim yılı, düzenleyen) Excel olarak indirilir.
 9. Kural örnekleri: `Ek16_09_Cem_Arslan.pdf` (öğretim yılı, staj günü 25 ≠ 29), `Ek16_06_Mevlut_Alp_Kilinc.pdf`
    (onaylar dolu), `Ek16_08_Burak_Yildiz.pdf` (kaşe yok), `Ek16_02_Fatma_Demir.pdf` (5'ten az mühendis uyarısı).
 10. Admin → **Raporlar**: durum, bölüm, en sık hatalar; **Belgeler** → filtrele → CSV.
@@ -72,7 +72,7 @@ Belgeler `Araclar/ek16_uret/` altındaki Python betikleriyle yeniden üretilebil
 | Admin | Test veri seti yükleme | `/Admin/VeriSetiYukle` |
 | Admin | Yöneticiler (admin hesabı oluşturma) | `/Admin/Yoneticiler` |
 | Admin | Raporlar, belge listesini CSV'ye aktarma | `/Admin/Raporlar`, `/Admin/BelgelerCsv` |
-| Admin | Ek-17 (tek / toplu), Google Form'a tekrar gönderme | `/Admin/Ek17?documentId=..`, `/Admin/Ek17Toplu` |
+| Admin | Ek-17 listesi (tek öğrenci / bölüm), Google Form'a tekrar gönderme | `/Admin/Ek17?documentId=..`, `/Admin/Ek17Liste?bolum=..&ogretimYili=..` |
 
 Tasarım `wwwroot/css/site.css` (Bootstrap üzerine), tarayıcı tarafı kontroller `wwwroot/js/site.js`.
 Yazı tipleri (IBM Plex) ve Bootstrap Icons `wwwroot/lib` içinde; internet olmadan da çalışır.
@@ -84,7 +84,7 @@ Yazı tipleri (IBM Plex) ve Bootstrap Icons `wwwroot/lib` içinde; internet olma
 | `Data` | `AppDbContext`, `DbSeeder` |
 | `Services` | İş mantığı (giriş, belge, karşılaştırma, Bölüm 6 kuralları, veri seti, rapor, Ek-17, Google Form) |
 | `Readers` | Belge okuyucular: Word, PDF ve OCR (taranmış belge) tabloları çıkarır, `Ek16FormCozumleyici` alanlara çevirir |
-| `Sablonlar` | Ek-17 (Staj Sicil Fişi) Word şablonu |
+| `Sablonlar` | Ek-17 (Staj Başvuru Listesi) Excel şablonu |
 | `tessdata` | OCR Türkçe dil modeli |
 | `Validators` | Alan biçim kuralları (TC / yabancı kimlik, telefon, e-posta, adres) |
 | `Dtos` | Form ve sonuç nesneleri |

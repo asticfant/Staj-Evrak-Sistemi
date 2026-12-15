@@ -12,11 +12,50 @@
 
 @if (Model.Count > 0)
 {
-    <div class="d-flex justify-content-end mb-3">
-        <a class="btn btn-outline-primary" asp-action="Ek17Toplu">
-            <i class="bi bi-file-earmark-zip me-1"></i>Hepsinin Ek-17'sini indir (ZIP)
-        </a>
-    </div>
+    var bolumler = ViewBag.Bolumler as List<string> ?? new();
+    var yillar = ViewBag.OgretimYillari as List<string> ?? new();
+
+    <form class="kagit mb-3 py-3" method="get" asp-action="Ek17Liste">
+        <h2 class="h5 mb-1"><i class="bi bi-file-earmark-excel me-1"></i>Ek-17 Staj Başvuru Listesi</h2>
+        <p class="text-muted small mb-3">
+            Tamamlanan Ek-16'lardan fakültenin MF-OGR-EK-17 Excel listesi hazırlanır. Bölüm seçilmezse her bölüm ayrı sayfada olur.
+        </p>
+        <div class="filtre">
+            <div>
+                <label class="form-label" for="ek17-bolum">Bölüm</label>
+                <select class="form-select" id="ek17-bolum" name="bolum">
+                    <option value="">Tüm bölümler</option>
+                    @foreach (var b in bolumler)
+                    {
+                        <option value="@b">@b</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="ek17-yil">Öğretim yılı</label>
+                <select class="form-select" id="ek17-yil" name="ogretimYili">
+                    <option value="">Tümü</option>
+                    @foreach (var y in yillar)
+                    {
+                        <option value="@y">@y</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="ek17-duzenleyen">Düzenleyen adı-soyadı</label>
+                <input class="form-control" id="ek17-duzenleyen" name="duzenleyen" maxlength="100" />
+            </div>
+            <div>
+                <label class="form-label" for="ek17-telefon">Telefon</label>
+                <input class="form-control" id="ek17-telefon" name="telefon" maxlength="20" />
+            </div>
+            <div class="filtre-butonlari">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-download me-1"></i>Excel indir
+                </button>
+            </div>
+        </div>
+    </form>
 }
 
 <partial name="_BelgeTablosu" model="Model" />

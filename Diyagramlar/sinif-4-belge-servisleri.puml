@@ -34,10 +34,19 @@ package "Services" {
     + RaporHazirla(filtre : BelgeFiltresi) : RaporOzeti
   }
   class Ek17Generator {
-    + Olustur(belge : Document) : byte[]
-    + TopluOlustur(belgeler) : byte[]
-    + {static} Degerler(belge : Document) : Dictionary<string,string>
-    + {static} IlBul(adres : string) : string
+    + Olustur(belgeler, secenekler : Ek17Secenekleri) : byte[]
+    - Doldur(sayfa, belgeler, bolum, secenekler)
+    - SatirYaz(sayfa, satir, sira, belge)
+    + {static} AdSoyadAyir(adSoyad) : (string, string)
+    + {static} SaglikRakami(okunan, profil) : int?
+    + {static} OgretimYili(belge) : string
+    + {static} BolumAdi(belge) : string
+  }
+  class Ek17Secenekleri {
+    + OgretimYili : string
+    + Duzenleyen : string
+    + Telefon : string
+    + Tarih : DateTime
   }
   class GoogleFormIntegrationService {
     + {static} UrlGecerliMi(url, out formResponseUrl, out hata) : bool
@@ -102,6 +111,7 @@ BelgeSorguService ..> Document
 BelgeSorguService ..> ComparisonService : admin detayı için\nVeriSetiIleKarsilastir()
 
 Ek17Generator ..> Document
+Ek17Generator ..> Ek17Secenekleri
 
 note bottom of GoogleFormIntegrationService
   OAuth yok: viewform sayfasındaki FB_PUBLIC_LOAD_DATA_
@@ -110,7 +120,8 @@ note bottom of GoogleFormIntegrationService
 end note
 
 note bottom of Ek17Generator
-  Şablon: Sablonlar/Ek17_StajSicilFisi.docx
-  {{AD_SOYAD}} gibi yer tutucular doldurulur.
+  Şablon: Sablonlar/Ek17_StajBasvuruListesi.xlsx (MF-OGR-EK-17)
+  Her bölüm için şablon sayfası kopyalanır; her tamamlanmış
+  Ek-16 bir satır olur (17'den fazlası için satır eklenir).
 end note
 @enduml
