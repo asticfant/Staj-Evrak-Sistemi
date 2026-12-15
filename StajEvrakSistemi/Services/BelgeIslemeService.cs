@@ -126,20 +126,13 @@ public class BelgeIslemeService
             .Select(a => new OkunanAlan { AlanAdi = a.Key, Deger = a.Value })
             .ToList();
 
-        // 4) Öğrencinin girdiği bilgilerle karşılaştır
-        var hatalar = _karsilastirma.FormIleKarsilastir(document.Student!, document.StajBilgisi!, document.OkunanAlanlar);
-
-        // 5) Bölüm 6 kuralları (biçim, kimlik, tarihler, onay/imza, mühendis sayısı).
-        //    Karşılaştırmanın zaten bildirdiği alan + tür tekrar yazılmaz.
+        // 4-6) Karşılaştırma + Bölüm 6 kuralları → bulgular ve sonuç
         var teslim = document.SonDegisiklikTarihi ?? document.YuklenmeTarihi;
-        var kuralBulgulari = _kurallar.Denetle(alanlar, document.Student!, document.StajBilgisi!, teslim.ToLocalTime());
-        var ocr = alanlar.GetValueOrDefault(Ek16Alanlari.OkumaYontemi) == "OCR";
-        var uyusan = _karsilastirma.UyusanAlanlar(document.Student!, document.StajBilgisi!, document.OkunanAlanlar);
-        hatalar = KuralDenetimi.Birlestir(hatalar, kuralBulgulari, ocr, uyusan);
+        var (hatalar, hatali) = Degerlendir(_karsilastirma, _kurallar, alanlar, document.Student!, document.StajBilgisi!,
+            document.OkunanAlanlar, teslim.ToLocalTime());
         document.Hatalar = hatalar;
 
-        // 6) Uyuşmazlık, boş alan ya da kural ihlali varsa Hatalı/Eksik, yoksa Onaylandı (uyarılar engellemez)
-        if (hatalar.Any(h => h.Tur is IssueTuru.Uyusmazlik or IssueTuru.BosAlan or IssueTuru.FormatHatasi))
+        if (hatali)
         {
             document.HataliOlarakIsaretle();
         }
@@ -150,5 +143,24 @@ public class BelgeIslemeService
 
         // 7) Kaydet
         await _db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Okunan alanları değerlendirir (veritabanına dokunmaz; birim testleri de bunu kullanır):
+    /// 1) öğrencinin girdiği bilgilerle karşılaştırma, 2) Bölüm 6 kuralları (biçim, kimlik, tarihler, onay/imza,
+    /// mühendis sayısı; karşılaştırmanın zaten bildirdiği alan + tür tekrar yazılmaz), 3) sonuç:
+    /// uyuşmazlık, boş alan ya da kural ihlali varsa Hatalı/Eksik, yoksa Onaylandı (uyarılar engellemez).
+    /// </summary>
+    public static (List<ValidationIssue> Bulgular, bool Hatali) Degerlendir(ComparisonService karsilastirma, KuralDenetimi kurallar,
+        Dictionary<string, string> alanlar, Student ogrenci, StajBilgisi staj, List<OkunanAlan> okunanAlanlar, DateTime teslim)
+    {
+        var hatalar = karsilastirma.FormIleKarsilastir(ogrenci, staj, okunanAlanlar);
+        var kuralBulgulari = kurallar.Denetle(alanlar, ogrenci, staj, teslim);
+        var ocr = alanlar.GetValueOrDefault(Ek16Alanlari.OkumaYontemi) == "OCR";
+        var uyusan = karsilastirma.UyusanAlanlar(ogrenci, staj, okunanAlanlar);
+        hatalar = KuralDenetimi.Birlestir(hatalar, kuralBulgulari, ocr, uyusan);
+
+        var hatali = hatalar.Any(h => h.Tur is IssueTuru.Uyusmazlik or IssueTuru.BosAlan or IssueTuru.FormatHatasi);
+        return (hatalar, hatali);
     }
 }
