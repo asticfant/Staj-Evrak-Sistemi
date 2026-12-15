@@ -88,6 +88,9 @@ public class BelgeDetay
     public List<OkunanAlan> OkunanAlanlar { get; set; } = new();
     public List<ValidationIssue> Hatalar { get; set; } = new();
     public List<ValidationIssue> VeriSetiFarklari { get; set; } = new();
+
+    /// <summary>Bu belgeye adminlerin yaptığı işlemler (en yeni üstte)</summary>
+    public List<AdminLog> IslemGecmisi { get; set; } = new();
 }
 
 /// <summary>Öğrencinin profil formunda girdiği kişisel bilgiler.</summary>
@@ -103,4 +106,40 @@ public class ProfilFormu
     public string Telefon { get; set; } = string.Empty;
     public string SaglikYardimiStatusu { get; set; } = string.Empty;
     public int OncekiStajGunSayisi { get; set; }
+}
+
+/// <summary>
+/// İşlem kayıtları sayfasının filtresi. Sekme "giris" ise giriş denemeleri, değilse admin işlemleri listelenir.
+/// Boş bırakılan alan filtrelenmez.
+/// </summary>
+public class IslemKaydiFiltresi
+{
+    public string? Sekme { get; set; }
+
+    /// <summary>Admin işlemlerinde adminin, giriş kayıtlarında denenen kullanıcı adı (içinde geçen)</summary>
+    public string? KullaniciAdi { get; set; }
+    public AdminIslemTuru? Islem { get; set; }
+    public int? BelgeId { get; set; }
+
+    /// <summary>Giriş kayıtlarında: true başarılı, false başarısız denemeler</summary>
+    public bool? Basarili { get; set; }
+
+    public DateTime? BaslangicTarihi { get; set; }
+    public DateTime? BitisTarihi { get; set; }
+
+    public bool GirisSekmesi => string.Equals(Sekme, "giris", StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>İşlem kayıtları sayfasının modeli.</summary>
+public class IslemKayitlari
+{
+    public IslemKaydiFiltresi Filtre { get; set; } = new();
+    public List<AdminLog> AdminIslemleri { get; set; } = new();
+    public List<LoginLog> GirisDenemeleri { get; set; } = new();
+
+    /// <summary>Listedeki belge Id'lerinden hâlâ var olanlar (silinmiş belgeye bağlantı verilmez)</summary>
+    public HashSet<int> MevcutBelgeler { get; set; } = new();
+
+    /// <summary>Filtreye uyan toplam kayıt; sayfada en fazla <see cref="Services.AdminLogService.EnFazlaKayit"/> tanesi gösterilir.</summary>
+    public int Toplam { get; set; }
 }

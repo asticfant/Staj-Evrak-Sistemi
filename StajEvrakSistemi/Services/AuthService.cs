@@ -13,9 +13,11 @@ public class AuthService
     private readonly AppDbContext _db;
     private readonly IPasswordHasher _hasher;
     private readonly IHttpContextAccessor _http;
+    private readonly AdminLogService _log;
 
-    public AuthService(AppDbContext db, IPasswordHasher hasher, IHttpContextAccessor http)
+    public AuthService(AppDbContext db, IPasswordHasher hasher, IHttpContextAccessor http, AdminLogService log)
     {
+        _log = log;
         _db = db;
         _hasher = hasher;
         _http = http;
@@ -72,6 +74,7 @@ public class AuthService
         }
 
         _db.Admins.Add(new Admin(form.KullaniciAdi.Trim(), form.Email.Trim(), _hasher.Hashle(form.Sifre)));
+        _log.Ekle(yapan, AdminIslemTuru.AdminOlusturuldu, aciklama: $"Yeni admin: {form.KullaniciAdi.Trim()} ({form.Email.Trim()})");
         await _db.SaveChangesAsync();
         return IslemSonucu.Ok($"\"{form.KullaniciAdi}\" admin hesabı oluşturuldu");
     }

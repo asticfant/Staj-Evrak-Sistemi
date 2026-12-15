@@ -17,6 +17,7 @@ public class AppDbContext : DbContext
     public DbSet<ValidationIssue> ValidationIssues => Set<ValidationIssue>();
     public DbSet<LoginLog> LoginLogs => Set<LoginLog>();
     public DbSet<VeriSetiKaydi> VeriSetiKayitlari => Set<VeriSetiKaydi>();
+    public DbSet<AdminLog> AdminLoglari => Set<AdminLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -79,5 +80,14 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<VeriSetiKaydi>()
             .HasIndex(k => k.OgrenciNo).IsUnique();
+
+        // --- Admin işlem kaydı: liste tarihe göre, belge detayı DocumentId'ye göre sorgulanır ---
+        modelBuilder.Entity<AdminLog>(e =>
+        {
+            e.ToTable("AdminLoglari");
+            e.Property(l => l.Islem).HasConversion<string>();
+            e.HasIndex(l => l.Tarih);
+            e.HasIndex(l => l.DocumentId);
+        });
     }
 }

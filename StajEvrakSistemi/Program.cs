@@ -36,6 +36,7 @@ builder.Services.AddScoped<BelgeIslemeService>();
 builder.Services.AddScoped<ComparisonService>();
 builder.Services.AddScoped<DatasetImportService>();
 builder.Services.AddScoped<Ek17Generator>();
+builder.Services.AddScoped<AdminLogService>();
 
 // --- Belge okuyucular (taranmış belgeler için OCR: Tesseract motoru bir kez yüklenir) ---
 builder.Services.AddSingleton<IOcrMotoru, TesseractOcrMotoru>();
