@@ -96,8 +96,17 @@ public class GoogleFormGonderimService
             StajGunSayisi = int.TryParse(Okunan(Ek16Alanlari.StajGunSayisi), out var gun) ? gun : YedekGunSayisi(s, tatiller),
             Adres = o.Adres ?? Okunan(Ek16Alanlari.Adres),
             IsyeriAdresi = s?.IsyeriAdresi is { Length: > 0 } ia ? ia : Okunan(Ek16Alanlari.IsyeriAdresi),
-            SaglikYardimiStatusu = o.SaglikYardimiStatusu ?? Okunan(Ek16Alanlari.SaglikYardimiStatusu),
-            OncekiStajGunSayisi = o.OncekiStajGunSayisi
+            // Ek-17 notu: "Ek-16 formunda öğrencinin işaretlediği rakam yazılacaktır"
+            SaglikYardimiStatusu = Ek17Generator.SaglikRakami(Okunan(Ek16Alanlari.SaglikYardimiStatusu), o.SaglikYardimiStatusu)?.ToString()
+                                   ?? o.SaglikYardimiStatusu,
+            OncekiStajGunSayisi = o.OncekiStajGunSayisi,
+            YurtdisiStaji = Okunan(Ek16Alanlari.YurtdisiStaji)?.Trim().ToUpperInvariant() switch
+            {
+                "E" or "EVET" => "E",
+                "H" or "HAYIR" => "H",
+                _ => null
+            },
+            YabanciMi = (o.TcKimlikNo ?? "").StartsWith("99") || Student.YabanciUyrukMu(o.Uyruk)
         };
     }
 

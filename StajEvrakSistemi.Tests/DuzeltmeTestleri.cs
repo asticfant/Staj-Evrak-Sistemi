@@ -123,7 +123,7 @@ public class StajFormuVeGoogleFormTestleri
         Assert.Equal(29, b.StajGunSayisi);
         Assert.Equal("Ev", b.Adres);
         Assert.Equal("Teknopark", b.IsyeriAdresi);
-        Assert.Equal("2- Anne-Baba", b.SaglikYardimiStatusu);
+        Assert.Equal("2", b.SaglikYardimiStatusu); // Ek-17 notu: işaretlenen rakam
         Assert.Equal(20, b.OncekiStajGunSayisi);
     }
 
