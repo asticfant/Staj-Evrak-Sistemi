@@ -206,7 +206,7 @@ public class TarihKurali : BelgeKurali
     public override string Ad => "6.3 Tarihler ve staj gün sayısı";
 
     private static readonly Regex OgretimYili =
-        new(@"^(?<y1>\d{4})\s*[-/]\s*(?<y2>\d{4})(\s+(?<donem>G[üu]z|Bahar|Yaz))?$", RegexOptions.IgnoreCase);
+        new(@"^(?<y1>\d{4})\s*[-/]\s*(?<y2>\d{4})\s+(?<donem>G[üu]z|Bahar|Yaz)$", RegexOptions.IgnoreCase); // yarıyıl zorunlu (6.3)
 
     public override IEnumerable<ValidationIssue> Denetle(KuralBaglami b)
     {
@@ -218,7 +218,7 @@ public class TarihKurali : BelgeKurali
             var m = OgretimYili.Match(yil);
             if (!m.Success)
             {
-                yield return Hata(Ek16Alanlari.Ek16TeslimYili, yil, "Öğretim yılı \"2026-2027 Bahar\" biçiminde olmalı");
+                yield return Hata(Ek16Alanlari.Ek16TeslimYili, yil, "Öğretim yılı yarıyılla birlikte \"2026-2027 Bahar\" biçiminde olmalı (Güz / Bahar / Yaz)");
             }
             else
             {
@@ -259,15 +259,23 @@ public class TarihKurali : BelgeKurali
         var kalan = (bas.Value - teslim).Days;
         if (kalan < EnAzGunOnce)
         {
-            var oneri = teslim.AddDays(EnAzGunOnce);
+            // 6.3: önerilen teslim tarihi = başlangıçtan 30 gün önce; o tarih geçtiyse en erken başlangıç da gösterilir
+            var onerilenTeslim = bas.Value.Date.AddDays(-EnAzGunOnce);
+            var enErkenBaslangic = teslim.AddDays(EnAzGunOnce);
             yield return Hata(Ek16Alanlari.StajBaslangic, b.Deger(Ek16Alanlari.StajBaslangic),
                 $"Belge staj başlangıcından en az {EnAzGunOnce} gün önce teslim edilmeli (kalan: {kalan} gün). " +
-                $"Bugün teslim edilirse staj en erken {oneri:dd.MM.yyyy} tarihinde başlayabilir");
+                $"{bas.Value:dd.MM.yyyy} başlangıcı için önerilen teslim tarihi en geç {onerilenTeslim:dd.MM.yyyy}; " +
+                $"bugün teslim edilirse staj en erken {enErkenBaslangic:dd.MM.yyyy} tarihinde başlayabilir");
         }
 
         // --- Staj gün sayısı ---
         var gunler = b.Staj.CalisilanGunler;
-        if (gunler.Count == 0) yield break;
+        if (gunler.Count == 0)
+        {
+            // Gün seçilmeden gün sayısı hesaplanamaz; kontrol sessizce atlanmasın
+            yield return Bos(Ek16Alanlari.StajGunSayisi, "Staj yapılacak haftalık çalışma günleri seçilmelidir");
+            yield break;
+        }
 
         var hesaplanan = b.Tatiller.IsGunuSay(DateOnly.FromDateTime(bas.Value), DateOnly.FromDateTime(bit.Value), gunler, out var dusulen);
         var belgedeki = Sayi(b.Deger(Ek16Alanlari.StajGunSayisi));

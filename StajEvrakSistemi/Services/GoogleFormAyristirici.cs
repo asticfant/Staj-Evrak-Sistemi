@@ -16,13 +16,19 @@ public static class GoogleFormAyristirici
     private static readonly Regex FormYoluRegex =
         new(@"^/forms/d/e/(?<id>[A-Za-z0-9_-]{20,})/(viewform|formResponse)/?$", RegexOptions.Compiled);
 
+    // Google'ın "URL'yi kısalt" bağlantısı: https://forms.gle/AbC123
+    private static readonly Regex KisaLinkRegex =
+        new(@"^https://forms\.gle/[A-Za-z0-9]+/?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
     private static readonly Regex VeriRegex =
         new(@"FB_PUBLIC_LOAD_DATA_\s*=\s*(?<json>.*?);\s*</script>", RegexOptions.Singleline | RegexOptions.Compiled);
 
     // Model alanı → form başlığında aranacak ifadeler (sadeleştirilmiş: büyük harf, Türkçe harfsiz).
-    // Bir başlık, listedeki ifadelerden birinin TÜM kelimelerini içeriyorsa eşleşir. Sıra önemli: özelden genele.
+    // Bir başlık, listedeki ifadelerden birinin TÜM kelimelerini içeriyorsa eşleşir. Sıra önemli: özelden genele
+    // (örn. "Önceki staj gün sayısı" StajGunSayisi'ndan, "İşyeri adresi" İşyeri adından, "E-posta adresi" Adres'ten önce).
     private static readonly (string Alan, string[] Ifadeler)[] BaslikEslemeleri =
     {
+        ("OncekiStajGunSayisi", new[] { "ONCEKI STAJ", "DAHA ONCE", "ONCEKI GUN" }),
         ("StajBaslangic", new[] { "STAJ BASLAMA", "BASLAMA TARIHI", "BASLANGIC TARIHI", "STAJ BASLANGIC" }),
         ("StajBitis",     new[] { "STAJ BITIS", "BITIS TARIHI" }),
         ("StajGunSayisi", new[] { "GUN SAYISI", "STAJ GUNU", "STAJ SURESI" }),
@@ -31,11 +37,15 @@ public static class GoogleFormAyristirici
         ("AdSoyad",       new[] { "AD SOYAD", "ADI SOYADI", "ISIM SOYISIM", "AD SOYADI" }),
         ("DogumTarihi",   new[] { "DOGUM TARIHI" }),
         ("OgretimYili",   new[] { "OGRETIM YILI", "EGITIM YILI", "AKADEMIK YIL", "DONEM" }),
-        ("IsyeriAdi",     new[] { "STAJ YERI", "ISYERI", "IS YERI", "FIRMA", "KURUM" }),
+        ("IsyeriAdresi",  new[] { "ISYERI ADRESI", "IS YERI ADRESI", "STAJ YERI ADRESI", "FIRMA ADRESI", "KURUM ADRESI", "ISLETME ADRESI",
+                                  "ISYERI ADRES", "IS YERI ADRES", "STAJ YERI ADRES", "FIRMA ADRES", "KURUM ADRES", "ISLETME ADRES" }),
+        ("IsyeriAdi",     new[] { "STAJ YERI", "ISYERI", "IS YERI", "FIRMA", "KURUM", "ISLETME" }),
+        ("SaglikYardimiStatusu", new[] { "SAGLIK" }),
         ("Uyruk",         new[] { "UYRUK" }),
         ("Bolum",         new[] { "BOLUM" }),
         ("Email",         new[] { "E POSTA", "EPOSTA", "MAIL" }),
         ("Telefon",       new[] { "TELEFON", "GSM", "CEP" }),
+        ("Adres",         new[] { "ADRES", "ADRESI", "IKAMET", "IKAMETGAH", "IKAMETGAHI" }),
     };
 
     /// <summary>
@@ -70,6 +80,9 @@ public static class GoogleFormAyristirici
         formResponseUrl = new Uri($"https://docs.google.com/forms/d/e/{eslesme.Groups["id"].Value}/formResponse");
         return true;
     }
+
+    /// <summary>Google'ın kısa form bağlantısı mı (https://forms.gle/…)? Ağa çıkmadan; çözümlemesi HTTP servisinde.</summary>
+    public static bool KisaLinkMi(string? url) => url is not null && KisaLinkRegex.IsMatch(url.Trim());
 
     /// <summary>
     /// Sayfadaki "var FB_PUBLIC_LOAD_DATA_ = [...]" dizisini çözer.
@@ -196,7 +209,11 @@ public static class GoogleFormAyristirici
         ["DogumTarihi"] = b.DogumTarihi?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
         ["StajBaslangic"] = b.StajBaslangic.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
         ["StajBitis"] = b.StajBitis.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
-        ["StajGunSayisi"] = b.StajGunSayisi > 0 ? b.StajGunSayisi.ToString(CultureInfo.InvariantCulture) : null
+        ["StajGunSayisi"] = b.StajGunSayisi > 0 ? b.StajGunSayisi.ToString(CultureInfo.InvariantCulture) : null,
+        ["Adres"] = b.Adres,
+        ["IsyeriAdresi"] = b.IsyeriAdresi,
+        ["SaglikYardimiStatusu"] = b.SaglikYardimiStatusu,
+        ["OncekiStajGunSayisi"] = b.OncekiStajGunSayisi?.ToString(CultureInfo.InvariantCulture)
     };
 
     /// <summary>Tarih sorusu ise Google'ın beklediği _year/_month/_day parçalarına böler.</summary>
@@ -218,7 +235,8 @@ public static class GoogleFormAyristirici
     {
         var s = metin.ToUpper(new CultureInfo("tr-TR"))
             .Replace('İ', 'I').Replace('Ş', 'S').Replace('Ğ', 'G')
-            .Replace('Ü', 'U').Replace('Ö', 'O').Replace('Ç', 'C');
+            .Replace('Ü', 'U').Replace('Ö', 'O').Replace('Ç', 'C')
+            .Replace('Â', 'A').Replace('Î', 'I').Replace('Û', 'U'); // şapkalı harfler (İkametgâh)
         var sb = new StringBuilder();
         foreach (var c in s) sb.Append(char.IsLetterOrDigit(c) ? c : ' ');
         return Regex.Replace(sb.ToString(), @"\s+", " ").Trim();

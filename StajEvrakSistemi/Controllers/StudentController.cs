@@ -166,7 +166,7 @@ public class StudentController : Controller
             return RedirectToAction(nameof(Profil));
         }
 
-        var (gecerli, mesaj) = await _googleForm.UrlDogrulaAsync(url, HttpContext.RequestAborted);
+        var (gecerli, mesaj, tamAdres) = await _googleForm.UrlDogrulaAsync(url, HttpContext.RequestAborted);
         if (!gecerli)
         {
             TempData["PopupBaslik"] = "Google Form adresi geçersiz";
@@ -175,7 +175,7 @@ public class StudentController : Controller
             return RedirectToAction(nameof(Profil));
         }
 
-        await _profil.GoogleFormUrlKaydet(ogrenci.Id, url.Trim());
+        await _profil.GoogleFormUrlKaydet(ogrenci.Id, tamAdres); // kısa bağlantı verildiyse tam adresi saklanır
         TempData["Mesaj"] = "Google Form adresi kaydedildi. " + mesaj;
         return RedirectToAction(nameof(Profil));
     }

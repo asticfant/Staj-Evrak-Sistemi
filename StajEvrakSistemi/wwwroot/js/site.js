@@ -18,8 +18,10 @@
     "use strict";
 
     // Google Form yanıt adresi: https://docs.google.com/forms/d/e/<id>/viewform (sorgu kısmı serbest)
+    // ya da Google'ın kısa bağlantısı https://forms.gle/<kod> (sunucu tam adrese çevirir)
     function googleFormAdresiMi(adres) {
-        return /^https:\/\/docs\.google\.com\/forms\/d\/e\/[A-Za-z0-9_-]{20,}\/viewform\/?(\?.*)?$/.test(adres);
+        return /^https:\/\/docs\.google\.com\/forms\/d\/e\/[A-Za-z0-9_-]{20,}\/viewform\/?(\?.*)?$/.test(adres) ||
+               /^https:\/\/forms\.gle\/[A-Za-z0-9]+\/?$/.test(adres);
     }
 
     // Layout'taki ortak pop-up penceresini başlık ve mesajla açar
@@ -139,7 +141,7 @@
                 if (formAdresi && formAdresi.value.trim() !== "" && !googleFormAdresiMi(formAdresi.value.trim())) {
                     olay.preventDefault();
                     popupGoster("Google Form adresi geçersiz",
-                        "Adres https://docs.google.com/forms/d/e/…/viewform biçiminde olmalı. " +
+                        "Adres https://docs.google.com/forms/d/e/…/viewform ya da https://forms.gle/… biçiminde olmalı. " +
                         "Formu açıp \"Gönder\" düğmesindeki bağlantı simgesinden aldığın yanıt bağlantısını yapıştır.");
                     return;
                 }

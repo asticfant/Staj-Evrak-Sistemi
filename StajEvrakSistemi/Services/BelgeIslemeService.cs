@@ -75,12 +75,12 @@ public class BelgeIslemeService
         var okuyucu = _okuyucuSecici.Sec(document.DosyaTuru);
         if (okuyucu == null)
         {
-            // Vizede resim / .doc: belge Inceleniyor'da kalır, admin elle inceler
+            // Eski Word (.doc) için okuyucu yok: belge İnceleniyor'da kalır, admin elle inceler
             document.Hatalar.Add(new ValidationIssue
             {
                 AlanAdi = "Belge",
                 Tur = IssueTuru.Okunamadi,
-                Mesaj = "Bu belge türü finalde otomatik okunacak"
+                Mesaj = "Eski Word (.doc) formatı otomatik okunamıyor, belge admin incelemesine alındı."
             });
             await _db.SaveChangesAsync();
             return;

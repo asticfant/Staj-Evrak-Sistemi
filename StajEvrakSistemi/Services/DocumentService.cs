@@ -47,7 +47,13 @@ public class DocumentService
             return Hata("Belge yüklemeden önce profil bilgilerinizi doldurun");
         }
 
-        // 1) Dosya kontrolleri
+        // 1) Staj formu ve dosya kontrolleri (tarayıcıdaki kontroller atlanabilir; sunucuda tekrar)
+        var formHatasi = StajFormuHatasi(staj);
+        if (formHatasi != null)
+        {
+            return Hata(formHatasi);
+        }
+
         var dosyaHatasi = _depo.Dogrula(dosya);
         if (dosyaHatasi != null)
         {
@@ -97,6 +103,12 @@ public class DocumentService
         if (belge.Durum != DocumentDurum.HataliEksik)
         {
             return Hata("Sadece Hatalı/Eksik durumundaki belgenin bilgileri düzeltilebilir");
+        }
+
+        var formHatasi = StajFormuHatasi(staj);
+        if (formHatasi != null)
+        {
+            return Hata(formHatasi);
         }
 
         // Yeni bilgileri mevcut kayda kopyala
@@ -234,11 +246,24 @@ public class DocumentService
 
         var eski = belge.Durum;
         belge.DurumAta(yeniDurum, yapan.Rol); // Admin değilse Document hata fırlatır
+
+        // Menüden elle "Tamamlandı" seçilmesi de Tamamla butonu gibi Google Form gönderimini başlatır (4.6)
+        var formaGonder = yeniDurum == DocumentDurum.Tamamlandi && eski != DocumentDurum.Tamamlandi;
+        if (formaGonder)
+        {
+            belge.GoogleFormSirayaAl();
+        }
+
         if (yapan is Admin admin && eski != yeniDurum)
         {
             _islemKaydi.Ekle(admin, AdminIslemTuru.DurumDegistirildi, belge, $"{eski.GorunenAd()} → {yeniDurum.GorunenAd()}");
         }
         await KaydetYaDaHata();
+
+        if (formaGonder)
+        {
+            _kuyruk.Ekle(new KuyrukIsi(KuyrukIsTuru.GoogleFormGonder, belge.Id, (yapan as Admin)?.Id));
+        }
     }
 
     /// <summary>
@@ -274,6 +299,20 @@ public class DocumentService
     }
 
     // ---------------- Yardımcılar ----------------
+
+    /// <summary>Staj formunun sunucu tarafı kontrolü (site.js'teki kontrollerin aynısı). Sorun yoksa null.</summary>
+    public static string? StajFormuHatasi(StajBilgisi staj)
+    {
+        if (staj.CalisilanGunler.Count == 0)
+        {
+            return "Staj yapılacak haftalık çalışma günlerinden en az birini seçin";
+        }
+        if (staj.StajBitis.Date < staj.StajBaslangic.Date)
+        {
+            return "Staj bitiş tarihi başlangıçtan önce olamaz";
+        }
+        return null;
+    }
 
     /// <summary>Kaydeder; belge bu arada başkası tarafından değiştirildiyse false döner (değişiklikler geri alınır).</summary>
     private async Task<bool> EszamanliKaydet()

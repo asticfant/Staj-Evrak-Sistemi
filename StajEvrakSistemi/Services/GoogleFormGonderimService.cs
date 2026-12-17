@@ -15,10 +15,12 @@ public class GoogleFormGonderimService
     private readonly GoogleFormIntegrationService _form;
     private readonly AdminLogService _islemKaydi;
     private readonly ILogger<GoogleFormGonderimService> _log;
+    private readonly ResmiTatilTakvimi _tatiller;
 
     public GoogleFormGonderimService(AppDbContext db, GoogleFormIntegrationService form, AdminLogService islemKaydi,
-        ILogger<GoogleFormGonderimService> log)
+        ILogger<GoogleFormGonderimService> log, ResmiTatilTakvimi tatiller)
     {
+        _tatiller = tatiller;
         _db = db;
         _form = form;
         _islemKaydi = islemKaydi;
@@ -42,7 +44,7 @@ public class GoogleFormGonderimService
         var url = belge.Student?.GoogleFormUrl;
         FormGonderimSonucu sonuc = string.IsNullOrWhiteSpace(url)
             ? FormGonderimSonucu.Hata("Öğrenci Google Form adresi girmemiş")
-            : await _form.GonderAsync(url, BasvuruOlustur(belge), ct);
+            : await _form.GonderAsync(url, BasvuruOlustur(belge, _tatiller), ct);
 
         var tekrarDenenecek = sonuc is { Basarili: false, TekrarDenenebilir: true } && deneme < BelgeKuyruguIsleyici.EnFazlaDeneme;
         if (tekrarDenenecek)
@@ -65,8 +67,12 @@ public class GoogleFormGonderimService
         return sonuc;
     }
 
-    /// <summary>Forma gidecek bilgiler: belgeden okunan değer öncelikli, yoksa profil / staj formu.</summary>
-    public static StajBasvuru BasvuruOlustur(Document belge)
+    /// <summary>
+    /// Forma gidecek bilgiler: belgeden okunan değer öncelikli, yoksa profil / staj formu.
+    /// Belge okunamadıysa (örn. .doc, admin elle onayladı) staj gün sayısı staj formundaki tarih ve günlerden,
+    /// resmi tatiller düşülerek hesaplanır.
+    /// </summary>
+    public static StajBasvuru BasvuruOlustur(Document belge, ResmiTatilTakvimi? tatiller = null)
     {
         var o = belge.Student!;
         var s = belge.StajBilgisi;
@@ -87,7 +93,22 @@ public class GoogleFormGonderimService
             OgretimYili = s?.Ek16TeslimYili ?? Okunan(Ek16Alanlari.Ek16TeslimYili),
             StajBaslangic = s?.StajBaslangic ?? DateTime.MinValue,
             StajBitis = s?.StajBitis ?? DateTime.MinValue,
-            StajGunSayisi = int.TryParse(Okunan(Ek16Alanlari.StajGunSayisi), out var gun) ? gun : 0
+            StajGunSayisi = int.TryParse(Okunan(Ek16Alanlari.StajGunSayisi), out var gun) ? gun : YedekGunSayisi(s, tatiller),
+            Adres = o.Adres ?? Okunan(Ek16Alanlari.Adres),
+            IsyeriAdresi = s?.IsyeriAdresi is { Length: > 0 } ia ? ia : Okunan(Ek16Alanlari.IsyeriAdresi),
+            SaglikYardimiStatusu = o.SaglikYardimiStatusu ?? Okunan(Ek16Alanlari.SaglikYardimiStatusu),
+            OncekiStajGunSayisi = o.OncekiStajGunSayisi
         };
+    }
+
+    /// <summary>Okunan gün sayısı yoksa: staj formundaki aralık ve çalışılan günlerden (resmi tatiller hariç).</summary>
+    private static int YedekGunSayisi(StajBilgisi? staj, ResmiTatilTakvimi? tatiller)
+    {
+        if (staj is null || tatiller is null || staj.CalisilanGunler.Count == 0 || staj.StajBitis < staj.StajBaslangic)
+        {
+            return 0;
+        }
+        return tatiller.IsGunuSay(DateOnly.FromDateTime(staj.StajBaslangic), DateOnly.FromDateTime(staj.StajBitis),
+            staj.CalisilanGunler, out _);
     }
 }

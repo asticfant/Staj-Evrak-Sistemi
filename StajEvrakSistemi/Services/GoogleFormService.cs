@@ -20,6 +20,10 @@ public class StajBasvuru
     public DateTime StajBaslangic { get; set; }
     public DateTime StajBitis { get; set; }
     public int StajGunSayisi { get; set; }
+    public string? Adres { get; set; }
+    public string? IsyeriAdresi { get; set; }
+    public string? SaglikYardimiStatusu { get; set; }
+    public int? OncekiStajGunSayisi { get; set; }
 }
 
 /// <summary>Gönderim sonucu: controller/servis bunu loglar veya ekranda gösterir.</summary>
@@ -74,19 +78,59 @@ public class GoogleFormIntegrationService
 
     /// <summary>
     /// Biçim + erişim kontrolü: form gerçekten var mı, giriş istemeden açılıyor mu?
-    /// Öğrenci URL'yi kaydederken çağrılır.
+    /// Öğrenci URL'yi kaydederken çağrılır. Kısa bağlantı (forms.gle) tam adrese çevrilir; kaydedilecek olan TamAdres'tir.
     /// </summary>
-    public async Task<(bool Gecerli, string Mesaj)> UrlDogrulaAsync(string? url, CancellationToken ct = default)
+    public async Task<(bool Gecerli, string Mesaj, string? TamAdres)> UrlDogrulaAsync(string? url, CancellationToken ct = default)
     {
-        if (!UrlGecerliMi(url, out _, out var hata))
+        var (tamAdres, cozumHatasi) = await TamAdreseCevirAsync(url, ct);
+        if (tamAdres is null)
         {
-            return (false, hata);
+            return (false, cozumHatasi, null);
+        }
+        if (!UrlGecerliMi(tamAdres, out _, out var hata))
+        {
+            return (false, hata, null);
         }
 
-        var okuma = await SorulariOkuAsync(url!, ct);
+        var okuma = await SorulariOkuAsync(tamAdres, ct);
         return okuma.Sorular == null
-            ? (false, okuma.Hata)
-            : (true, $"Form bulundu ({okuma.Sorular.Count} soru).");
+            ? (false, okuma.Hata, null)
+            : (true, $"Form bulundu ({okuma.Sorular.Count} soru).", tamAdres);
+    }
+
+    /// <summary>
+    /// forms.gle kısa bağlantısını Google'ın yönlendirdiği tam viewform adresine çevirir; kısa değilse olduğu gibi döner.
+    /// </summary>
+    public async Task<(string? TamAdres, string Hata)> TamAdreseCevirAsync(string? url, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return (null, "Geçerli bir adres girin.");
+        }
+        if (!GoogleFormAyristirici.KisaLinkMi(url))
+        {
+            return (url.Trim(), string.Empty);
+        }
+
+        try
+        {
+            // HttpClient yönlendirmeleri izler; son istek adresi formun tam adresidir
+            using var yanit = await _http.GetAsync(url.Trim(), HttpCompletionOption.ResponseHeadersRead, ct);
+            var son = yanit.RequestMessage?.RequestUri;
+            if (son is null || !son.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase))
+            {
+                return (null, yanit.StatusCode == HttpStatusCode.NotFound
+                    ? "Kısa bağlantı geçersiz (Google bulamadı)."
+                    : "Kısa bağlantı bir Google Form'a yönlenmiyor.");
+            }
+            _log.LogInformation("Kısa bağlantı çözüldü: {Kisa} → {Tam}", url, son);
+            return (son.GetLeftPart(UriPartial.Path), string.Empty);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            _log.LogWarning(ex, "Kısa bağlantı çözülemedi: {Url}", url);
+            return (null, "Kısa bağlantı açılamadı; formun tam adresini (…/viewform) girin.");
+        }
     }
 
     /// <summary>Formun sorularını okur (entry ID'leri bulma). Gecici: ağ / zaman aşımı / 5xx hatası.</summary>
@@ -135,6 +179,14 @@ public class GoogleFormIntegrationService
     /// <summary>Otomatik eşleme: formdaki soru başlıklarına göre alanları doldurur.</summary>
     public async Task<FormGonderimSonucu> GonderAsync(string viewformUrl, StajBasvuru basvuru, CancellationToken ct = default)
     {
+        // Eski kayıtlarda kısa bağlantı kalmış olabilir
+        var (tamAdres, cozumHatasi) = await TamAdreseCevirAsync(viewformUrl, ct);
+        if (tamAdres is null)
+        {
+            return FormGonderimSonucu.Hata(cozumHatasi, gecici: true);
+        }
+        viewformUrl = tamAdres;
+
         if (!UrlGecerliMi(viewformUrl, out var postUrl, out var hata))
         {
             return FormGonderimSonucu.Hata(hata);
