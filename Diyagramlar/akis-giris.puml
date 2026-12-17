@@ -1,12 +1,17 @@
 @startuml akis-giris
-title Akış Diyagramı 1 – Giriş ve Hesap Kilitleme
+title Akış Diyagramı 1 – Giriş, Hesap Kilitleme ve Oturum Doğrulama
 skinparam defaultFontName Arial
 skinparam ActivityBackgroundColor #FFFFFF
 skinparam ActivityBorderColor #1F2B4D
 skinparam ArrowColor #1F2B4D
 
+|Giriş (AccountController → AuthService)|
 start
 :Kullanıcı adı veya e-posta + şifre girilir;
+if (Bu IP'den son 1 dakikada\n10'dan fazla deneme var mı?\n(RateLimiter)) then (evet)
+  :HTTP 429 "Çok fazla deneme",\nRetry-After: 60;
+  stop
+endif
 if (Form alanları dolu mu?) then (hayır)
   :Alan altında uyarı gösterilir;
   stop
@@ -34,13 +39,30 @@ if (Şifre doğru mu?\n(BCrypt hash karşılaştırması)) then (hayır)
   endif
   stop
 endif
+if (Hesap aktif mi?\n(kurucu admin pasif yapmış olabilir)) then (hayır)
+  :Başarısız deneme loglanır;
+  :"Hesabınız devre dışı bırakılmış";
+  stop
+endif
 :SayaciSifirla();
 :Başarılı deneme loglanır;
-:Kimlik, kullanıcı adı ve rol claim olarak\nşifreli cookie'ye yazılır;
+:Kimlik, kullanıcı adı, rol ve güvenlik damgası\nclaim olarak şifreli cookie'ye yazılır;
+if (Varsayılan şifre mi?\n(SifreDegistirmeli)) then (evet)
+  :Şifre değiştirme sayfası;\nyeni şifre verilene kadar diğer sayfalar\nbu sayfaya yönlendirilir;
+  :Yeni şifre kaydedilir, güvenlik damgası yenilenir\n(diğer cihazlardaki oturumlar düşer);
+endif
 if (Geçerli bir returnUrl var mı?) then (evet)
   :Kullanıcının açmak istediği sayfaya git;
 else (hayır)
   :Kullanıcının AnaSayfa() adresine git\n(çok biçimlilik: Student → Belgelerim,\nAdmin → Belgeler);
+endif
+
+|Sonraki her istek (OturumDogrulayici)|
+:Cookie'deki kullanıcı veritabanından okunur;
+if (Kullanıcı var, aktif ve\ngüvenlik damgası aynı mı?) then (evet)
+  :İstek devam eder\n([Authorize(Roles)] ile rol kontrolü);
+else (hayır)
+  :Oturum hemen kapatılır,\ngiriş sayfasına yönlendirilir;
 endif
 stop
 @enduml

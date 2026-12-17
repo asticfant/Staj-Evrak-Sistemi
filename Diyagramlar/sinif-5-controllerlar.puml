@@ -4,6 +4,11 @@ skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
 
 package "Controllers" {
+  class HomeController {
+    + Index()  // tanıtım sayfası
+    + Privacy()
+    + Error()
+  }
   class AccountController {
     + Kayit(form : KayitFormu)
     + Giris(form : GirisFormu)
@@ -45,12 +50,19 @@ package "Controllers" {
 }
 
 hide <<ref>> members
-package "Formlar" {
+package "Formlar (alanları Diyagram 3'te)" {
   class GirisFormu
   class KayitFormu
+  class SifreDegistirFormu
+  class BelgeDegistirFormu {
+    + DocumentId : int
+    + Neden : string
+    + Sifre : string
+  }
 }
 hide GirisFormu members
 hide KayitFormu members
+hide SifreDegistirFormu members
 
 package "Services (detayı Diyagram 3 ve 4'te)" {
   class AuthService <<ref>>

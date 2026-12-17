@@ -1,20 +1,30 @@
 @startuml durum-diyagrami
 title Belge Statü Akışı (Bölüm 5)
 
-[*] --> Yuklendi : Öğrenci dosya + staj formu gönderir\n(format/uzantı kontrolü geçti)
-Yuklendi --> Inceleniyor : Sistem: IncelemeyeAl()
-Inceleniyor --> HataliEksik : Sistem: uyuşmazlık bulundu\nHataliOlarakIsaretle()
-Inceleniyor --> Onaylandi : Sistem: uyuşmazlık yok\nOnayla()
+[*] --> Yuklendi : Öğrenci dosya + staj formu gönderir\n(format/uzantı/imza ve form kontrolü geçti)
+Yuklendi --> Inceleniyor : Arka plan kuyruğu: IncelemeyeAl()
+Inceleniyor --> HataliEksik : Sistem: uyuşmazlık / boş alan /\nkural ihlali bulundu\nHataliOlarakIsaretle()
+Inceleniyor --> Onaylandi : Sistem: sorun yok\nOnayla()
 HataliEksik --> Inceleniyor : Öğrenci formu düzeltir\nYenidenKontrolEt()
-HataliEksik --> [*] : Öğrenci belgeyi düzeltip\nyeniden yükler (yeni kayıt)
-Onaylandi --> Tamamlandi : Admin: Tamamla()\n(2. onay)
-Onaylandi --> Inceleniyor : Öğrenci dosyayı değiştirir\nDosyaDegistir() (şifre ile)
 HataliEksik --> Inceleniyor : Öğrenci dosyayı değiştirir\nDosyaDegistir()
+Onaylandi --> Inceleniyor : Öğrenci dosyayı değiştirir\nDosyaDegistir() (şifre ile)
+Onaylandi --> Tamamlandi : Admin: Tamamla() ya da\nmenüden "Tamamlandı" (2. onay)
+Tamamlandi --> Onaylandi : Admin: geri alır\nDurumAta()
+Inceleniyor --> Onaylandi : Admin: okunamayan belgeyi\nelle inceler, DurumAta()
+
+state Tamamlandi {
+  [*] --> GoogleFormSirada : GoogleFormSirayaAl()
+  GoogleFormSirada --> Gonderildi : başarılı
+  GoogleFormSirada --> TekrarDenenecek : geçici hata\n(zaman aşımı, 5xx)
+  TekrarDenenecek --> GoogleFormSirada : 30 sn / 2 dk sonra
+  GoogleFormSirada --> Gonderilemedi : kalıcı hata ya da\n3. deneme de başarısız
+  Gonderilemedi --> GoogleFormSirada : Admin: "Forma tekrar gönder"
+}
 
 note right of Inceleniyor
-  Okunamayan belge (.doc ya da hiç
-  alan bulunamayan) burada kalır
-  ve admin elle inceler.
+  Belge arka planda okunur (OCR dahil).
+  Okunamayan belge (.doc ya da hiç alan
+  bulunamayan) burada kalır, admin elle inceler.
 end note
 
 note left of Onaylandi
@@ -26,7 +36,8 @@ end note
 note right of Tamamlandi
   Öğrenci değiştiremez / silemez.
   Sadece Admin güncelleyebilir veya silebilir.
-  Tamamlanınca bilgiler öğrencinin
-  Google Form'una gönderilir; Ek-17 üretilebilir.
+  Ek-17 listesine bu durumdaki belgeler girer.
+  Her durum değişikliğinde Surum yenilenir:
+  aynı anda iki değişiklikten biri reddedilir.
 end note
 @enduml

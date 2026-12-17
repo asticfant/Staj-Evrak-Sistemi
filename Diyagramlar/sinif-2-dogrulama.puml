@@ -17,11 +17,16 @@ package "Models (detayı Diyagram 1'de)" as M {
 
 package "Services" {
   class BelgeIslemeService {
+    + Isle(documentId : int)
     + Isle(document : Document)
+    + {static} Degerlendir(karsilastirma, kurallar, alanlar, ogrenci, staj, okunanAlanlar, teslim) : (List<ValidationIssue>, bool)
   }
   class ComparisonService {
     + FormIleKarsilastir(student : Student, staj : StajBilgisi, okunanAlanlar : List<OkunanAlan>) : List<ValidationIssue>
     + VeriSetiIleKarsilastir(okunanAlanlar : List<OkunanAlan>) : List<ValidationIssue>
+    + UyusanAlanlar(student, staj, okunanAlanlar) : HashSet<string>
+    + {static} SaglikSecenegi(deger : string) : string
+    + {static} Levenshtein(a : string, b : string) : int
     - GirilenDeger(student : Student, staj : StajBilgisi, alanAdi : string) : string
     - Normalize(alanAdi : string, deger : string) : string
   }

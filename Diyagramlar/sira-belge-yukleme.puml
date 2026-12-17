@@ -1,0 +1,51 @@
+@startuml sira-belge-yukleme
+title Sıra Diyagramı 1 – Ek-16 Yükleme ve Arka Planda Okuma
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+autonumber
+
+actor "Öğrenci" as O
+participant "StudentController" as SC
+participant "DocumentService" as DS
+participant "IDosyaDeposu" as DD
+database "SQLite\n(AppDbContext)" as DB
+queue "IBelgeKuyrugu" as K
+participant "BelgeKuyruguIsleyici\n<<BackgroundService>>" as I
+participant "BelgeIslemeService" as BI
+participant "OkuyucuSecici /\nIDocumentReader" as R
+participant "ComparisonService" as C
+participant "KuralDenetimi" as KD
+
+O -> SC : POST /Student/EvrakYukle\n(dosya + staj formu)
+SC -> DS : BelgeYukle(dosya, staj, ogrenci)
+DS -> DS : profil tamam mı?\nStajFormuHatasi(staj)
+DS -> DD : Dogrula(dosya)\n(boyut, uzantı, dosya imzası)
+DS -> DD : KaydetAsync(dosya)
+DD --> DS : GUID dosya adı, tür
+DS -> DB : Document (Yüklendi, IslemBekliyor)\n+ StajBilgisi kaydet
+DS -> K : Ekle(BelgeIsle, belgeId)
+DS --> SC : YuklemeSonucu (Basarili)
+SC --> O : Rapor sayfası: "Belgen okunuyor"\n(sayfa 4 sn'de bir yenilenir)
+
+== Arka plan (istekten bağımsız) ==
+I -> K : AlAsync()
+K --> I : KuyrukIsi(BelgeIsle, belgeId)
+I -> BI : Isle(belgeId)
+BI -> DB : belgeyi, öğrenciyi, staj bilgisini yükle
+BI -> R : Sec(tür).Oku(TamYol(dosya))
+note right of R
+  Word: DocxReader, PDF: PdfReader,
+  taranmış: OcrReader (Tesseract)
+  → Ek16FormCozumleyici (34 alan)
+end note
+R --> BI : okunan alanlar
+BI -> C : FormIleKarsilastir(ogrenci, staj, okunan)
+C --> BI : uyuşmazlıklar
+BI -> KD : Denetle(alanlar, ogrenci, staj, teslim)
+KD --> BI : Bölüm 6 bulguları
+BI -> BI : Degerlendir() → Onayla() / HataliOlarakIsaretle()\nIslemBitti()
+BI -> DB : okunan alanlar + bulgular + durum kaydet
+
+O -> SC : GET /Student/Rapor (otomatik yenileme)
+SC --> O : sonuç: girilen ve okunan değer yan yana
+@enduml

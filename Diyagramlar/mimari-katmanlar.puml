@@ -1,0 +1,87 @@
+@startuml mimari-katmanlar
+title Mimari – Katmanlar ve Bileşenler (ASP.NET Core MVC, .NET 10)
+skinparam defaultFontName Arial
+skinparam componentStyle rectangle
+left to right direction
+
+actor "Öğrenci" as O
+actor "Admin" as A
+
+package "Sunum (MVC)" {
+  [Razor Views + site.js\n(istemci kontrolleri, pop-up)] as V
+  [Controllers\nAccount, Student, Admin,\nBelge, Home] as CT
+}
+
+package "Güvenlik (Guvenlik/)" {
+  [Cookie kimlik doğrulama\n+ OturumDogrulayici] as OD
+  [SifreDegistirmeZorunluFiltresi] as SF
+  [RateLimiter (HizSiniri)] as RL
+  [Anti-forgery, NoStore] as AF
+}
+
+package "İş Katmanı (Services/)" {
+  [AuthService, ProfilService] as AS
+  [DocumentService\nBelgeSorguService] as DS
+  [BelgeIslemeService\nComparisonService\nKuralDenetimi (6.1–6.5)] as BI
+  [AdminLogService] as AL
+  [Ek17Generator (ClosedXML)\nRaporCsv] as EK
+  [GoogleFormGonderimService\nGoogleFormIntegrationService\nGoogleFormAyristirici] as GF
+  [DatasetImportService] as DI
+  [IDosyaDeposu] as DD
+}
+
+package "Arka Plan" {
+  queue "IBelgeKuyrugu\n(Channel)" as K
+  [BelgeKuyruguIsleyici\n(BackgroundService)] as KI
+}
+
+package "Okuma (Readers/)" {
+  [DocxReader] as DR
+  [PdfReader (PdfPig)] as PR
+  [OcrReader (Tesseract)] as OR
+  [Ek16FormCozumleyici] as FC
+}
+
+package "Veri (Data/, Models/)" {
+  [AppDbContext (EF Core)] as DB
+  database "SQLite\nstajevrak.db" as SQL
+}
+
+folder "uploads/" as UP
+folder "Sablonlar/\nEk17 .xlsx" as SB
+cloud "Google Forms" as G
+
+O --> V
+A --> V
+V --> CT
+CT ..> OD
+CT ..> SF
+CT ..> RL
+CT ..> AF
+CT --> AS
+CT --> DS
+CT --> EK
+CT --> AL
+CT --> DI
+DS --> DD
+DS --> K
+DD --> UP
+K --> KI
+KI --> BI
+KI --> GF
+BI --> DR
+BI --> PR
+BI --> OR
+DR --> FC
+PR --> FC
+OR --> FC
+GF --> G
+EK --> SB
+AS --> DB
+DS --> DB
+BI --> DB
+AL --> DB
+GF --> DB
+DI --> DB
+DB --> SQL
+@enduml

@@ -41,6 +41,25 @@ Programlama Laboratuvarı III – 2026-2027 Güz dönemi projesi.
 - Diğerleri `Add-Migration` çalıştırmaz; sadece Pull yapıp F5'e basar.
 - Herkes kendi migration'ını üretirse aynı tablolar için farklı migration'lar oluşur ve çakışır.
 
+## Diyagramlar
+`Diyagramlar/` klasöründe her diyagramın PlantUML kaynağı (`.puml`) ve resmi (`.png`) var. Kod değişince `.puml` güncellenip yeniden çizilir.
+
+| Dosya | Tür | İçerik |
+|---|---|---|
+| `mimari-katmanlar` | Bileşen | Katmanlar: sunum, güvenlik, servisler, arka plan kuyruğu, okuyucular, veri; dış bağımlılıklar |
+| `usecase-diyagrami` | Use case | Öğrenci ve admin işlemleri (UC1–UC22) |
+| `sinif-1-modeller` | Sınıf | User / Student / Admin (kalıtım), Document, StajBilgisi, loglar, enumlar |
+| `sinif-2-dogrulama` | Sınıf | Okuyucular (Template Method), OCR, doğrulayıcılar, Bölüm 6 kuralları (Strategy) |
+| `sinif-3-giris-veriseti` | Sınıf | Kayıt / giriş / profil, AppDbContext, DbSeeder, güvenlik sınıfları, veri seti aktarımı |
+| `sinif-4-belge-servisleri` | Sınıf | Belge servisleri, arka plan kuyruğu, dosya deposu, Google Form, Ek-17, sayfalama |
+| `sinif-5-controllerlar` | Sınıf | Controller'lar ve kullandıkları servisler / formlar |
+| `er-diyagrami` | ER | Veritabanı tabloları ve ilişkiler |
+| `durum-diyagrami` | Durum | Belge statüleri (Bölüm 5) ve Google Form gönderim alt durumları |
+| `akis-giris` | Aktivite | Giriş, hesap kilitleme, istek sınırı, zorunlu şifre değişimi, oturum doğrulama |
+| `akis-belge-yukleme` | Aktivite | Yükleme kontrolleri, arka planda okuma, karşılaştırma ve kurallar |
+| `sira-belge-yukleme` | Sıra | Yükleme isteği → kuyruk → okuma → sonuç |
+| `sira-tamamlama-google-form` | Sıra | Admin tamamlama → eşzamanlılık kontrolü → Google Form gönderimi ve tekrar deneme |
+
 ## Test verileri
 `TestVerileri/` klasöründe:
 - `Ek16/` – **resmi Ek-16 formu** (`Ek16_Sablon.docx`) ile doldurulmuş 10 senaryo, her biri `.docx` + `.pdf`.
@@ -103,7 +122,7 @@ Yazı tipleri (IBM Plex) ve Bootstrap Icons `wwwroot/lib` içinde; internet olma
 | `Guvenlik` | Oturum doğrulama, zorunlu şifre değişimi filtresi, istek sınırları |
 | `Controllers` / `Views` | Sayfalar |
 | `../StajEvrakSistemi.Tests` | xUnit birim testleri |
-| `../Diyagramlar` | UML, ER, durum ve use case diyagramları |
+| `../Diyagramlar` | UML (sınıf, use case, durum, aktivite, sıra, bileşen) ve ER diyagramları |
 | `../Araclar` | Test belgelerini üreten yardımcı betikler (uygulamanın parçası değil) |
 
 Tasarım kararları ve görev dağılımı için `NOTLAR.md`.

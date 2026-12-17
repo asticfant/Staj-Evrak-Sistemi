@@ -56,6 +56,20 @@ package "Services" {
   }
 }
 
+package "Data" {
+  class AppDbContext <<DbContext>> {
+    + Users / Students / Admins : DbSet
+    + Documents : DbSet<Document>
+    + StajBilgileri : DbSet<StajBilgisi>
+    + OkunanAlanlar : DbSet<OkunanAlan>
+    + ValidationIssues : DbSet<ValidationIssue>
+    + VeriSetiKayitlari : DbSet<VeriSetiKaydi>
+    + LoginLogs : DbSet<LoginLog>
+    + AdminLoglari : DbSet<AdminLog>
+    # OnModelCreating(modelBuilder)
+  }
+}
+
 package "Guvenlik" {
   class OturumDogrulayici <<static>> {
     + {static} DogrulaAsync(context) : Task
@@ -85,6 +99,18 @@ package "Sonuc / Form Nesneleri" {
     + Basarili : bool
     + Mesaj : string
     + Kullanici : User
+  }
+  class AdminFormu {
+    + KullaniciAdi : string
+    + Email : string
+    + Sifre : string
+    + SifreTekrar : string
+    + MevcutSifre : string
+  }
+  class SifreDegistirFormu {
+    + MevcutSifre : string
+    + YeniSifre : string
+    + YeniSifreTekrar : string
   }
   class ProfilFormu {
     + AdSoyad : string
@@ -131,4 +157,8 @@ DbSeeder ..> Admin
 OturumDogrulayici ..> User : AktifMi, GuvenlikDamgasi
 SifreDegistirmeZorunluFiltresi ..> AuthService : SifreDegistirClaim
 DbSeeder ..> Admin : kurucu admin
+AuthService ..> AppDbContext
+AuthService ..> AdminFormu
+AuthService ..> SifreDegistirFormu
+DbSeeder ..> AppDbContext
 @enduml

@@ -20,6 +20,7 @@ package "Services" {
     + GoogleFormaGonder(documentId : int, yapan : Admin) : string
     + DurumGuncelle(documentId : int, yeniDurum : DocumentDurum, yapan : User)
     + Sil(documentId : int, yapan : User)
+    + {static} StajFormuHatasi(staj : StajBilgisi) : string?
     - EszamanliKaydet() : bool
   }
   interface IDosyaDeposu {
@@ -54,10 +55,12 @@ package "Services" {
   }
   class GoogleFormGonderimService {
     + GonderAsync(documentId : int, adminId : int?, deneme : int) : FormGonderimSonucu
-    + {static} BasvuruOlustur(belge : Document) : StajBasvuru
+    + {static} BasvuruOlustur(belge : Document, tatiller : ResmiTatilTakvimi) : StajBasvuru
+    - {static} YedekGunSayisi(staj, tatiller) : int
   }
   class GoogleFormAyristirici <<static>> {
     + {static} UrlGecerliMi(url, out formResponseUrl, out hata) : bool
+    + {static} KisaLinkMi(url : string) : bool
     + {static} SorulariAyristir(html : string) : List<FormSorusu>
     + {static} GonderimPaketi(sorular, basvuru) : (alanlar, eslesen, eksikZorunlu)
     + {static} BasligaGoreAlan(baslik : string) : string
@@ -98,7 +101,8 @@ package "Services" {
   }
   class GoogleFormIntegrationService {
     + {static} UrlGecerliMi(url, out formResponseUrl, out hata) : bool
-    + UrlDogrulaAsync(url) : (bool, string)
+    + UrlDogrulaAsync(url) : (bool, string, string tamAdres)
+    + TamAdreseCevirAsync(url) : (string tamAdres, string hata)
     + SorulariOkuAsync(url) : (List<FormSorusu>, string, bool)
     + GonderAsync(url, basvuru : StajBasvuru) : FormGonderimSonucu
     - PostAsync(url, alanlar) : FormGonderimSonucu
@@ -106,8 +110,28 @@ package "Services" {
   class RaporCsv <<static>> {
     + {static} Olustur(belgeler) : byte[]
   }
-  class StajBasvuru
-  class FormGonderimSonucu
+  class StajBasvuru {
+    + AdSoyad, OgrenciNo, TcKimlikNo, Uyruk, DogumTarihi
+    + Bolum, Email, Telefon, Adres
+    + IsyeriAdi, IsyeriAdresi, OgretimYili
+    + StajBaslangic, StajBitis, StajGunSayisi
+    + SaglikYardimiStatusu, OncekiStajGunSayisi
+  }
+  class FormGonderimSonucu {
+    + Basarili : bool
+    + Mesaj : string
+    + TekrarDenenebilir : bool
+  }
+  class FormSorusu <<record>> {
+    + Baslik : string
+    + EntryId : long
+    + Tur : int
+    + Zorunlu : bool
+  }
+  enum KuyrukIsTuru {
+    BelgeIsle
+    GoogleFormGonder
+  }
 }
 
 package "Sonuc Nesneleri" {
@@ -127,6 +151,24 @@ package "Sonuc Nesneleri" {
     + BulguTuru : IssueTuru?
     + GoogleForm : bool?
     + Sayfa : int?
+  }
+  interface ISayfaBilgisi {
+    + Toplam : int
+    + Sayfa : int
+    + SayfaSayisi : int
+  }
+  class IslemKaydiFiltresi {
+    + Sekme, KullaniciAdi : string
+    + Islem : AdminIslemTuru?
+    + BelgeId : int?
+    + Basarili : bool?
+    + BaslangicTarihi, BitisTarihi : DateTime?
+    + Sayfa : int?
+  }
+  class IslemKayitlari {
+    + Filtre : IslemKaydiFiltresi
+    + AdminIslemleri : SayfaliListe<AdminLog>
+    + GirisDenemeleri : SayfaliListe<LoginLog>
   }
   class "SayfaliListe<T>" as SayfaliListe {
     + Kayitlar : List<T>
@@ -165,6 +207,11 @@ GoogleFormGonderimService ..> GoogleFormIntegrationService
 GoogleFormGonderimService ..> AdminLogService : sonuç kaydı
 GoogleFormIntegrationService ..> GoogleFormAyristirici
 BelgeSorguService ..> TarihAraligi
+SayfaliListe ..|> ISayfaBilgisi
+AdminLogService ..> IslemKayitlari
+AdminLogService ..> IslemKaydiFiltresi
+KuyrukIsi --> KuyrukIsTuru
+GoogleFormAyristirici ..> FormSorusu
 BelgeSorguService ..> SayfaliListe
 GoogleFormIntegrationService ..> StajBasvuru
 GoogleFormIntegrationService ..> FormGonderimSonucu
