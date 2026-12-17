@@ -8,7 +8,7 @@ namespace StajEvrakSistemi.Validators;
 /// Tek bir alanın biçim kontrolü (Gereksinim 6.1 / 6.2).
 /// Geçerliyse null, değilse kullanıcıya gösterilecek hata mesajı döner.
 /// Profil formu ve Excel veri seti aynı kuralları bu sınıflar üzerinden kullanır;
-/// finalde belgeden okunan değerler de aynı sınıflarla kontrol edilecek.
+/// belgeden okunan değerler de (Bölüm 6 kuralları) aynı sınıflarla kontrol edilir.
 /// </summary>
 public interface IFieldValidator
 {

@@ -66,3 +66,18 @@ Belgeler `Araclar/ek16_uret/` altındaki Python betikleriyle üretildi (python-d
 cd Araclar/ek16_uret
 python3 veriseti.py ../..        # TestVerileri/Ek16 ve OgrenciVeriSeti.xlsx yeniden oluşur
 ```
+
+## Telefon fotoğrafları (`Telefon/`)
+Senaryo 01'in basılı halinin telefonla çekilmiş fotoğrafı taklit edilerek üretildi (`Araclar/telefon_fotografi/`):
+masa arka planı, perspektif, döndürme, ışık farkı / gölge, bulanıklık ve JPEG sıkıştırması.
+Sunumda hocaların vereceği basılı belge için prova amaçlıdır.
+
+| Dosya | Koşul | Okunan alan (35 üzerinden doğru) |
+|---|---|---|
+| `Ek16_01_Ahmet_Yilmaz_telefon_hafif.jpg` | %2 perspektif, 1,5° dönme, hafif gölge | 34 (yalnız web adresinde 1 karakter) |
+| `Ek16_01_Ahmet_Yilmaz_telefon_orta.jpg` | %5 perspektif, -3° dönme, orta gölge | 35 |
+| `Ek16_01_Ahmet_Yilmaz_telefon_zor.jpg` | %9 perspektif, 4° dönme, koyu gölge, bulanık | 27 (e-posta, gün sayısı, sağlık kutusu vb. hatalı) |
+
+En iyi sonuç için kâğıdı bir tarama uygulamasıyla (Google Drive tarama, Adobe Scan) ya da sayfanın tamamı kadrajda,
+düz ve gölgesiz çekin.
+

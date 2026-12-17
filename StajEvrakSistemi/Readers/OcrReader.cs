@@ -61,6 +61,9 @@ public class OcrReader : Ek16FormOkuyucu
             return icerik;
         }
 
+        // Telefon fotoğrafı: masadaki kâğıdı bul, perspektifi düzelt, gölge / ışık farkını eşitle.
+        sayfa = SayfaDuzeltici.Duzelt(sayfa);
+
         // Eğik taranmış sayfada tablo çizgileri tek satıra düşmez; önce düzelt.
         sayfa = EgiklikDuzelt(sayfa);
 
@@ -286,6 +289,11 @@ public class OcrReader : Ek16FormOkuyucu
         // etiket hücresi de "1-Genel ..." gibi kelimeler içerir ama orada başka kelimeler çoğunluktadır.)
         if (etiketler.Count < 4 || etiketler.Count < h.Kelimeler.Count * 0.6)
         {
+            // Telefon fotoğrafında "1-" … "6-" etiketleri çoğu zaman okunamaz; kutuları şekillerinden bul
+            if (h.Kelimeler.Count > 0 && h.Kelimeler.Count <= 12)
+            {
+                KutulariSekildenOku(h, s, ters);
+            }
             return;
         }
 
@@ -322,6 +330,71 @@ public class OcrReader : Ek16FormOkuyucu
         var isaretli = enKoyu.Oran > ortanca * 1.25 + 0.03 ? enKoyu.No : null;
 
         h.Icerik.Metin = string.Join(" ", oranlar.OrderBy(o => o.No).Select(o => $"{o.No}-{(o.No == isaretli ? '☒' : '☐')}"));
+    }
+
+    /// <summary>
+    /// Etiketler okunamadığında: hücredeki koyu bağlı bölgelerden kare biçimli ve kutucuk boyutunda olanlar seçilir.
+    /// Tam 6 tanesi alt alta, aynı hizada ise bunlar seçenek kutularıdır (yukarıdan aşağı 1-6); içleri karşılaştırılır.
+    /// Rakamlar dar (en/boy ~0,5) olduğu için kare sayılmaz; bu yüzden başka hücrede yanlışlıkla tetiklenmez.
+    /// </summary>
+    private static void KutulariSekildenOku(HucreAlani h, OcrSayfasi s, Func<double, double> ters)
+    {
+        var ppp = s.Genislik / 595.0;
+        int x0 = (int)h.Sol + 3, x1 = (int)h.Sag - 3, y0 = (int)ters(h.Ust) + 3, y1 = (int)ters(h.Alt) - 3;
+        x0 = Math.Clamp(x0, 0, s.Genislik - 1); x1 = Math.Clamp(x1, 0, s.Genislik);
+        y0 = Math.Clamp(y0, 0, s.Yukseklik - 1); y1 = Math.Clamp(y1, 0, s.Yukseklik);
+        int bw = x1 - x0, bh = y1 - y0;
+        if (bw < 10 || bh < 10) return;
+
+        var gorulen = new bool[bw * bh];
+        var kareler = new List<(int Sol, int Ust, int Sag, int Alt)>();
+        var kuyruk = new Queue<(int X, int Y)>();
+        for (var y = 0; y < bh; y++)
+            for (var x = 0; x < bw; x++)
+            {
+                if (gorulen[y * bw + x] || !s.KoyuMu(x0 + x, y0 + y)) continue;
+                int sol = x, sag = x, ust = y, alt = y;
+                gorulen[y * bw + x] = true; kuyruk.Enqueue((x, y));
+                while (kuyruk.Count > 0)
+                {
+                    var (cx, cy) = kuyruk.Dequeue();
+                    sol = Math.Min(sol, cx); sag = Math.Max(sag, cx); ust = Math.Min(ust, cy); alt = Math.Max(alt, cy);
+                    for (var dy = -1; dy <= 1; dy++)
+                        for (var dx = -1; dx <= 1; dx++)
+                        {
+                            int nx = cx + dx, ny = cy + dy;
+                            if (nx < 0 || ny < 0 || nx >= bw || ny >= bh || gorulen[ny * bw + nx]) continue;
+                            if (!s.KoyuMu(x0 + nx, y0 + ny)) continue;
+                            gorulen[ny * bw + nx] = true; kuyruk.Enqueue((nx, ny));
+                        }
+                }
+                double w = sag - sol + 1, hh = alt - ust + 1;
+                if (w >= 4 * ppp && w <= 14 * ppp && hh >= 4 * ppp && hh <= 14 * ppp && w / hh is >= 0.75 and <= 1.33)
+                {
+                    kareler.Add((x0 + sol, y0 + ust, x0 + sag, y0 + alt));
+                }
+            }
+
+        // Aynı hizadaki (x merkezi ortancaya yakın) kareler, yukarıdan aşağı
+        if (kareler.Count < 6) return;
+        var ortaX = Ortanca(kareler.Select(k => (k.Sol + k.Sag) / 2.0));
+        var boyut = Ortanca(kareler.Select(k => (double)(k.Sag - k.Sol)));
+        var hizali = kareler.Where(k => Math.Abs((k.Sol + k.Sag) / 2.0 - ortaX) < boyut).OrderBy(k => k.Ust).ToList();
+        if (hizali.Count != 6) return;
+
+        // Kutunun içi (kenar çizgisi hariç) ne kadar mürekkepli?
+        var oranlar = hizali.Select((k, i) =>
+        {
+            var pay = (int)Math.Ceiling((k.Sag - k.Sol) * 0.22);
+            return ((i + 1).ToString(), MurekkepOrani(s, k.Sol + pay, k.Ust + pay, k.Sag - pay + 1, k.Alt - pay + 1));
+        }).ToList();
+
+        var sirali = oranlar.Select(o => o.Item2).OrderBy(o => o).ToList();
+        var ortanca = sirali[sirali.Count / 2];
+        var enKoyu = oranlar.MaxBy(o => o.Item2);
+        var isaretli = enKoyu.Item2 > ortanca * 1.25 + 0.03 ? enKoyu.Item1 : null;
+
+        h.Icerik.Metin = string.Join(" ", oranlar.Select(o => $"{o.Item1}-{(o.Item1 == isaretli ? '☒' : '☐')}"));
     }
 
     private static double Ortanca(IEnumerable<double> degerler)

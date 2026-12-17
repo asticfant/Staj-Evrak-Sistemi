@@ -3,7 +3,7 @@ namespace StajEvrakSistemi.Readers;
 /// <summary>
 /// Belge okuma sözleşmesi (soyutlama + çok biçimlilik).
 /// Her okuyucu belgeyi "alan adı -> değer" sözlüğüne çevirir (anahtarlar: Ek16Alanlari).
-/// Finalde OCR eklenince sadece yeni bir okuyucu sınıfı yazılır, başka kod değişmez.
+/// OCR (OcrReader) da bu arayüzle eklendi: yeni bir okuyucu sınıfı yazmak yeterli oldu, başka kod değişmedi.
 /// </summary>
 public interface IDocumentReader
 {
