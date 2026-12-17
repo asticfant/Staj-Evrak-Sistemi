@@ -1,0 +1,159 @@
+@model IslemKayitlari
+@{
+    ViewData["Title"] = "İşlem kayıtları";
+    var f = Model.Filtre;
+    var giris = f.GirisSekmesi;
+    string Tarih(DateTime? t) => t?.ToString("yyyy-MM-dd") ?? "";
+    string Zaman(DateTime t) => t.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss");
+    var gosterilen = giris ? Model.GirisDenemeleri.Count : Model.AdminIslemleri.Count;
+    ISayfaBilgisi sayfalar = giris ? Model.GirisDenemeleri : Model.AdminIslemleri;
+    // Belgeyi değiştiren işlemler (rozet rengi için)
+    var degistiren = new[] { AdminIslemTuru.BelgeTamamlandi, AdminIslemTuru.DurumDegistirildi, AdminIslemTuru.BelgeSilindi };
+}
+
+<header class="sayfa-baslik">
+    <h1>İşlem kayıtları</h1>
+    <p>
+        Adminlerin yaptığı işlemler (tamamlama, durum değiştirme, silme, Google Form, admin oluşturma, veri seti,
+        Ek-17 ve CSV indirme) ile bütün giriş denemeleri. Kayıtlar değiştirilemez ve silinemez.
+    </p>
+</header>
+
+<nav class="nav sekmeler" aria-label="Kayıt türü">
+    <a class="nav-link @(giris ? "" : "active")" asp-action="IslemKayitlari" aria-current="@(giris ? null : "page")">Admin işlemleri</a>
+    <a class="nav-link @(giris ? "active" : "")" asp-action="IslemKayitlari" asp-route-Sekme="giris" aria-current="@(giris ? "page" : null)">Giriş denemeleri</a>
+</nav>
+
+<form asp-action="IslemKayitlari" method="get" class="kagit mb-3 py-3">
+    @if (giris)
+    {
+        <input type="hidden" name="Sekme" value="giris" />
+    }
+    <div class="filtre">
+        <div>
+            <label class="form-label" for="KullaniciAdi">@(giris ? "Kullanıcı adı" : "Admin")</label>
+            <input id="KullaniciAdi" name="KullaniciAdi" class="form-control" value="@f.KullaniciAdi" />
+        </div>
+        @if (giris)
+        {
+            <div>
+                <label class="form-label" for="Basarili">Sonuç</label>
+                <select id="Basarili" name="Basarili" class="form-select">
+                    <option value="">Hepsi</option>
+                    <option value="true" selected="@(f.Basarili == true)">Başarılı</option>
+                    <option value="false" selected="@(f.Basarili == false)">Başarısız</option>
+                </select>
+            </div>
+        }
+        else
+        {
+            <div>
+                <label class="form-label" for="Islem">İşlem</label>
+                <select id="Islem" name="Islem" class="form-select">
+                    <option value="">Hepsi</option>
+                    @foreach (var i in Enum.GetValues<AdminIslemTuru>())
+                    {
+                        <option value="@i" selected="@(f.Islem == i)">@i.GorunenAd()</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="BelgeId">Belge no</label>
+                <input id="BelgeId" name="BelgeId" class="form-control" value="@f.BelgeId" inputmode="numeric" />
+            </div>
+        }
+        <div>
+            <label class="form-label" for="BaslangicTarihi">Başlangıç</label>
+            <input id="BaslangicTarihi" name="BaslangicTarihi" type="date" class="form-control" value="@Tarih(f.BaslangicTarihi)" />
+        </div>
+        <div>
+            <label class="form-label" for="BitisTarihi">Bitiş</label>
+            <input id="BitisTarihi" name="BitisTarihi" type="date" class="form-control" value="@Tarih(f.BitisTarihi)" />
+        </div>
+        <div class="filtre-butonlari">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-funnel me-1"></i>Filtrele</button>
+            <a class="btn btn-outline-primary" asp-action="IslemKayitlari" asp-route-Sekme="@(giris ? "giris" : null)">Temizle</a>
+        </div>
+    </div>
+</form>
+
+<div class="kagit p-0">
+    @if (gosterilen == 0)
+    {
+        <div class="bos-durum">
+            <i class="bi bi-journal-x" aria-hidden="true"></i>
+            <p class="mb-0">Bu ölçütlere uyan kayıt yok.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            @if (giris)
+            {
+                <table class="table align-middle">
+                    <thead><tr><th>Tarih</th><th>Kullanıcı adı</th><th>Sonuç</th></tr></thead>
+                    <tbody>
+                        @foreach (var g in Model.GirisDenemeleri.Kayitlar)
+                        {
+                            <tr class="@(g.BasariliMi ? "" : "satir-uyusmazlik")">
+                                <td class="text-nowrap">@Zaman(g.Tarih)</td>
+                                <td>@g.KullaniciAdi</td>
+                                <td>
+                                    @if (g.BasariliMi)
+                                    {
+                                        <span class="durum durum-onay">Başarılı</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="durum durum-hata">Başarısız</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <table class="table align-middle">
+                    <thead><tr><th>Tarih</th><th>Admin</th><th>İşlem</th><th>Belge</th><th>Açıklama</th></tr></thead>
+                    <tbody>
+                        @foreach (var l in Model.AdminIslemleri.Kayitlar)
+                        {
+                            <tr>
+                                <td class="text-nowrap">@Zaman(l.Tarih)</td>
+                                <td class="fw-medium">@l.AdminKullaniciAdi</td>
+                                <td>
+                                    <span class="durum @(l.Islem == AdminIslemTuru.BelgeSilindi ? "durum-hata" : degistiren.Contains(l.Islem) ? "durum-onay" : "durum-yuklendi")">@l.Islem.GorunenAd()</span>
+                                </td>
+                                <td>
+                                    @if (l.DocumentId is int id)
+                                    {
+                                        @if (!Model.MevcutBelgeler.Contains(id))
+                                        {
+                                            <span>#@id @l.BelgeOzeti <span class="text-secondary small">(silindi)</span></span>
+                                        }
+                                        else
+                                        {
+                                            <a asp-action="BelgeDetay" asp-route-documentId="@id">#@id @l.BelgeOzeti</a>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-secondary">–</span>
+                                    }
+                                </td>
+                                <td>@(string.IsNullOrWhiteSpace(l.Aciklama) ? "–" : l.Aciklama)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    }
+</div>
+<partial name="_Sayfalama" model="sayfalar" />
+@if (sayfalar.SayfaSayisi <= 1)
+{
+    <p class="text-secondary small mt-2">@sayfalar.Toplam kayıt</p>
+}

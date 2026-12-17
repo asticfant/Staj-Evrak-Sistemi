@@ -1,0 +1,47 @@
+@model ISayfaBilgisi
+@*
+    Sayfa gezintisi. Bağlantılar mevcut adresin sorgu parametrelerini (filtreleri) korur, sadece Sayfa'yı değiştirir.
+    Tek sayfa varsa hiçbir şey göstermez.
+*@
+@{
+    if (Model.SayfaSayisi <= 1) { return; }
+
+    string Adres(int sayfa)
+    {
+        var q = Context.Request.Query
+            .Where(kv => !kv.Key.Equals("Sayfa", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(kv => kv.Value.Select(v => $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(v ?? "")}"))
+            .Append($"Sayfa={sayfa}");
+        return $"{Context.Request.Path}?{string.Join("&", q)}";
+    }
+
+    // Çevresindeki birkaç sayfa + ilk ve son
+    var gosterilecek = new SortedSet<int> { 1, Model.SayfaSayisi };
+    for (var i = Model.Sayfa - 2; i <= Model.Sayfa + 2; i++)
+    {
+        if (i >= 1 && i <= Model.SayfaSayisi) gosterilecek.Add(i);
+    }
+}
+<nav aria-label="Sayfalar" class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">
+    <span class="text-secondary small">Sayfa @Model.Sayfa / @Model.SayfaSayisi (@Model.Toplam kayıt)</span>
+    <ul class="pagination pagination-sm mb-0">
+        <li class="page-item @(Model.Sayfa == 1 ? "disabled" : "")">
+            <a class="page-link" href="@Adres(Model.Sayfa - 1)" aria-label="Önceki sayfa">&lsaquo;</a>
+        </li>
+        @{ var onceki = 0; }
+        @foreach (var s in gosterilecek)
+        {
+            if (s - onceki > 1)
+            {
+                <li class="page-item disabled"><span class="page-link">…</span></li>
+            }
+            <li class="page-item @(s == Model.Sayfa ? "active" : "")">
+                <a class="page-link" href="@Adres(s)" aria-current="@(s == Model.Sayfa ? "page" : null)">@s</a>
+            </li>
+            onceki = s;
+        }
+        <li class="page-item @(Model.Sayfa == Model.SayfaSayisi ? "disabled" : "")">
+            <a class="page-link" href="@Adres(Model.Sayfa + 1)" aria-label="Sonraki sayfa">&rsaquo;</a>
+        </li>
+    </ul>
+</nav>

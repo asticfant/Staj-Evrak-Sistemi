@@ -7,6 +7,7 @@ namespace StajEvrakSistemi.Services;
 
 /// <summary>
 /// Yüklenen belgeyi sırasıyla işler: oku -> kaydet -> karşılaştır -> durumu belirle.
+/// Arka plan kuyruğundan (<see cref="BelgeKuyruguIsleyici"/>) çağrılır; istek beklemez.
 /// </summary>
 public class BelgeIslemeService
 {
@@ -14,17 +15,46 @@ public class BelgeIslemeService
     private readonly OkuyucuSecici _okuyucuSecici;
     private readonly KuralDenetimi _kurallar;
     private readonly ComparisonService _karsilastirma;
+    private readonly IDosyaDeposu _depo;
+    private readonly ILogger<BelgeIslemeService> _log;
 
-    public BelgeIslemeService(AppDbContext db, OkuyucuSecici okuyucuSecici, ComparisonService karsilastirma, KuralDenetimi kurallar)
+    public BelgeIslemeService(AppDbContext db, OkuyucuSecici okuyucuSecici, ComparisonService karsilastirma, KuralDenetimi kurallar,
+        IDosyaDeposu depo, ILogger<BelgeIslemeService> log)
     {
+        _depo = depo;
+        _log = log;
         _kurallar = kurallar;
         _db = db;
         _okuyucuSecici = okuyucuSecici;
         _karsilastirma = karsilastirma;
     }
 
+    /// <summary>Kuyruktan gelen belge numarasıyla: belgeyi yükler ve işler. Belge bu arada silindiyse bir şey yapmaz.</summary>
+    public async Task Isle(int documentId)
+    {
+        var belge = await _db.Documents
+            .Include(d => d.Student)
+            .Include(d => d.StajBilgisi)
+            .Include(d => d.OkunanAlanlar)
+            .Include(d => d.Hatalar)
+            .FirstOrDefaultAsync(d => d.Id == documentId);
+
+        if (belge is null || !belge.IslemBekliyor)
+        {
+            return;
+        }
+
+        var sure = System.Diagnostics.Stopwatch.StartNew();
+        await Isle(belge);
+        _log.LogInformation("Belge {Belge} işlendi: {Durum}, {Bulgu} bulgu, {Sure} ms",
+            belge.Id, belge.Durum, belge.Hatalar.Count, sure.ElapsedMilliseconds);
+    }
+
     public async Task Isle(Document document)
     {
+        // Sonuç ne olursa olsun belge artık "okunuyor" görünmesin (her SaveChanges'tan önce)
+        document.IslemBitti();
+
         // Öğrenci ve staj bilgisi yüklü değilse getir (karşılaştırma ikisine de bakar)
         if (document.Student == null)
         {
@@ -45,12 +75,12 @@ public class BelgeIslemeService
         var okuyucu = _okuyucuSecici.Sec(document.DosyaTuru);
         if (okuyucu == null)
         {
-            // Vizede resim / .doc: belge Inceleniyor'da kalır, admin elle inceler
+            // Eski Word (.doc) için okuyucu yok: belge İnceleniyor'da kalır, admin elle inceler
             document.Hatalar.Add(new ValidationIssue
             {
                 AlanAdi = "Belge",
                 Tur = IssueTuru.Okunamadi,
-                Mesaj = "Bu belge türü finalde otomatik okunacak"
+                Mesaj = "Eski Word (.doc) formatı otomatik okunamıyor, belge admin incelemesine alındı."
             });
             await _db.SaveChangesAsync();
             return;
@@ -60,10 +90,13 @@ public class BelgeIslemeService
         Dictionary<string, string> alanlar;
         try
         {
-            alanlar = okuyucu.Oku(document.DosyaYolu);
+            alanlar = okuyucu.Oku(_depo.TamYol(document.DosyaYolu));
         }
         catch (Exception ex) when (ex is not NotSupportedException)
         {
+            // Sebebi kullanıcıya değil kayda: hangi belge, hangi okuyucu, hangi hata
+            _log.LogWarning(ex, "Belge {Belge} okunamadı ({Okuyucu}, {Dosya})",
+                document.Id, okuyucu.GetType().Name, document.DosyaYolu);
             // Bozuk / şifreli dosya: belge Inceleniyor'da kalır
             document.Hatalar.Add(new ValidationIssue
             {
@@ -77,6 +110,7 @@ public class BelgeIslemeService
 
         if (alanlar.Count == 0)
         {
+            _log.LogInformation("Belge {Belge}: Ek-16 alanı bulunamadı ({Tur})", document.Id, document.DosyaTuru);
             // Metin içermeyen (taranmış) PDF -> OCR gerekir, final
             document.Hatalar.Add(new ValidationIssue
             {
@@ -92,20 +126,13 @@ public class BelgeIslemeService
             .Select(a => new OkunanAlan { AlanAdi = a.Key, Deger = a.Value })
             .ToList();
 
-        // 4) Öğrencinin girdiği bilgilerle karşılaştır
-        var hatalar = _karsilastirma.FormIleKarsilastir(document.Student!, document.StajBilgisi!, document.OkunanAlanlar);
-
-        // 5) Bölüm 6 kuralları (biçim, kimlik, tarihler, onay/imza, mühendis sayısı).
-        //    Karşılaştırmanın zaten bildirdiği alan + tür tekrar yazılmaz.
+        // 4-6) Karşılaştırma + Bölüm 6 kuralları → bulgular ve sonuç
         var teslim = document.SonDegisiklikTarihi ?? document.YuklenmeTarihi;
-        var kuralBulgulari = _kurallar.Denetle(alanlar, document.Student!, document.StajBilgisi!, teslim.ToLocalTime());
-        var ocr = alanlar.GetValueOrDefault(Ek16Alanlari.OkumaYontemi) == "OCR";
-        var uyusan = _karsilastirma.UyusanAlanlar(document.Student!, document.StajBilgisi!, document.OkunanAlanlar);
-        hatalar = KuralDenetimi.Birlestir(hatalar, kuralBulgulari, ocr, uyusan);
+        var (hatalar, hatali) = Degerlendir(_karsilastirma, _kurallar, alanlar, document.Student!, document.StajBilgisi!,
+            document.OkunanAlanlar, teslim.ToLocalTime());
         document.Hatalar = hatalar;
 
-        // 6) Uyuşmazlık, boş alan ya da kural ihlali varsa Hatalı/Eksik, yoksa Onaylandı (uyarılar engellemez)
-        if (hatalar.Any(h => h.Tur is IssueTuru.Uyusmazlik or IssueTuru.BosAlan or IssueTuru.FormatHatasi))
+        if (hatali)
         {
             document.HataliOlarakIsaretle();
         }
@@ -116,5 +143,24 @@ public class BelgeIslemeService
 
         // 7) Kaydet
         await _db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Okunan alanları değerlendirir (veritabanına dokunmaz; birim testleri de bunu kullanır):
+    /// 1) öğrencinin girdiği bilgilerle karşılaştırma, 2) Bölüm 6 kuralları (biçim, kimlik, tarihler, onay/imza,
+    /// mühendis sayısı; karşılaştırmanın zaten bildirdiği alan + tür tekrar yazılmaz), 3) sonuç:
+    /// uyuşmazlık, boş alan ya da kural ihlali varsa Hatalı/Eksik, yoksa Onaylandı (uyarılar engellemez).
+    /// </summary>
+    public static (List<ValidationIssue> Bulgular, bool Hatali) Degerlendir(ComparisonService karsilastirma, KuralDenetimi kurallar,
+        Dictionary<string, string> alanlar, Student ogrenci, StajBilgisi staj, List<OkunanAlan> okunanAlanlar, DateTime teslim)
+    {
+        var hatalar = karsilastirma.FormIleKarsilastir(ogrenci, staj, okunanAlanlar);
+        var kuralBulgulari = kurallar.Denetle(alanlar, ogrenci, staj, teslim);
+        var ocr = alanlar.GetValueOrDefault(Ek16Alanlari.OkumaYontemi) == "OCR";
+        var uyusan = karsilastirma.UyusanAlanlar(ogrenci, staj, okunanAlanlar);
+        hatalar = KuralDenetimi.Birlestir(hatalar, kuralBulgulari, ocr, uyusan);
+
+        var hatali = hatalar.Any(h => h.Tur is IssueTuru.Uyusmazlik or IssueTuru.BosAlan or IssueTuru.FormatHatasi);
+        return (hatalar, hatali);
     }
 }

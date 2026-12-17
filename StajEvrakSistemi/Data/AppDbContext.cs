@@ -17,6 +17,7 @@ public class AppDbContext : DbContext
     public DbSet<ValidationIssue> ValidationIssues => Set<ValidationIssue>();
     public DbSet<LoginLog> LoginLogs => Set<LoginLog>();
     public DbSet<VeriSetiKaydi> VeriSetiKayitlari => Set<VeriSetiKaydi>();
+    public DbSet<AdminLog> AdminLoglari => Set<AdminLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -37,6 +38,9 @@ public class AppDbContext : DbContext
         {
             e.Property(d => d.Durum).HasConversion<string>();
             e.Property(d => d.DosyaTuru).HasConversion<string>();
+
+            // İki admin aynı belgeyi aynı anda değiştirirse ikincisi DbUpdateConcurrencyException alır
+            e.Property(d => d.Surum).IsConcurrencyToken();
 
             e.HasOne(d => d.Student)
                 .WithMany(s => s.Belgeler)
@@ -79,5 +83,14 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<VeriSetiKaydi>()
             .HasIndex(k => k.OgrenciNo).IsUnique();
+
+        // --- Admin işlem kaydı: liste tarihe göre, belge detayı DocumentId'ye göre sorgulanır ---
+        modelBuilder.Entity<AdminLog>(e =>
+        {
+            e.ToTable("AdminLoglari");
+            e.Property(l => l.Islem).HasConversion<string>();
+            e.HasIndex(l => l.Tarih);
+            e.HasIndex(l => l.DocumentId);
+        });
     }
 }

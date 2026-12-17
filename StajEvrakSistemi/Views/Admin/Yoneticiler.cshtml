@@ -2,13 +2,16 @@
 @{
     ViewData["Title"] = "Yöneticiler";
     var adminler = ViewBag.Adminler as List<Admin> ?? new List<Admin>();
+    var benimId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var kurucuyum = adminler.Any(a => a.KurucuMu && a.Id.ToString() == benimId);
 }
 
 <header class="sayfa-baslik">
     <h1>Yöneticiler</h1>
     <p>
         Kayıt sayfası sadece öğrenci hesabı açar. Yeni bir admin hesabını yalnızca giriş yapmış bir admin,
-        kendi şifresini tekrar girerek oluşturabilir.
+        kendi şifresini tekrar girerek oluşturabilir. Adminleri pasif / aktif yapma yetkisi sadece
+        <strong>kurucu admindedir</strong>; pasif yapılan admin giriş yapamaz ve açık oturumu hemen kapanır.
     </p>
 </header>
 
@@ -19,10 +22,37 @@
             <ul class="list-unstyled mb-0">
                 @foreach (var a in adminler)
                 {
-                    <li class="py-2 border-bottom">
-                        <i class="bi bi-person-badge me-1" aria-hidden="true"></i>
-                        <span class="fw-medium">@a.KullaniciAdi</span>
-                        <span class="text-secondary small d-block">@a.Email</span>
+                    <li class="py-2 border-bottom @(a.AktifMi ? "" : "text-secondary")">
+                        <div class="d-flex align-items-start gap-2">
+                            <i class="bi @(a.KurucuMu ? "bi-shield-lock" : "bi-person-badge") mt-1" aria-hidden="true"></i>
+                            <div class="flex-grow-1">
+                                <span class="fw-medium">@a.KullaniciAdi</span>
+                                @if (a.KurucuMu)
+                                {
+                                    <span class="badge text-bg-primary ms-1">Kurucu</span>
+                                }
+                                @if (!a.AktifMi)
+                                {
+                                    <span class="badge text-bg-secondary ms-1">Pasif</span>
+                                }
+                                <span class="small d-block @(a.AktifMi ? "text-secondary" : "")">@a.Email</span>
+                            </div>
+                        </div>
+
+                        @if (kurucuyum && !a.KurucuMu)
+                        {
+                            @* Kurucu, kendi şifresiyle onaylayarak pasif / aktif yapar. Kural sunucuda: AuthService.AdminDurumuDegistir *@
+                            <form asp-action="AdminDurumu" method="post" class="d-flex gap-2 mt-2">
+                                <input type="hidden" name="adminId" value="@a.Id" />
+                                <input type="hidden" name="aktif" value="@(a.AktifMi ? "false" : "true")" />
+                                <label class="visually-hidden" for="sifre-@a.Id">Onay için kendi şifreniz</label>
+                                <input id="sifre-@a.Id" name="mevcutSifre" type="password" class="form-control form-control-sm"
+                                       placeholder="Onay için şifreniz" autocomplete="current-password" required />
+                                <button type="submit" class="btn btn-sm @(a.AktifMi ? "btn-outline-danger" : "btn-outline-primary") text-nowrap">
+                                    @(a.AktifMi ? "Pasif yap" : "Aktif yap")
+                                </button>
+                            </form>
+                        }
                     </li>
                 }
             </ul>

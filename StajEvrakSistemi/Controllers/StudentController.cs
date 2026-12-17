@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using StajEvrakSistemi.Guvenlik;
 using StajEvrakSistemi.Dtos;
 using StajEvrakSistemi.Models;
 using StajEvrakSistemi.Services;
@@ -8,6 +10,7 @@ namespace StajEvrakSistemi.Controllers;
 
 /// <summary>Sadece Student rolündeki kullanıcılar erişebilir (Gereksinim 4.2).</summary>
 [Authorize(Roles = nameof(UserRole.Student))]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)] // kişisel veri: sayfalar önbelleğe alınmaz
 public class StudentController : Controller
 {
     private readonly AuthService _auth;
@@ -52,6 +55,7 @@ public class StudentController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting(HizSiniri.Yukleme)]
     public async Task<IActionResult> EvrakYukle(
         IFormFile dosya,
         [Bind(StajFormAlanlari)] StajBilgisi staj)
@@ -102,6 +106,7 @@ public class StudentController : Controller
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting(HizSiniri.Yukleme)]
     public async Task<IActionResult> BelgeDegistir(BelgeDegistirFormu form, IFormFile dosya)
     {
         var ogrenci = await AktifOgrenci();
@@ -161,7 +166,7 @@ public class StudentController : Controller
             return RedirectToAction(nameof(Profil));
         }
 
-        var (gecerli, mesaj) = await _googleForm.UrlDogrulaAsync(url, HttpContext.RequestAborted);
+        var (gecerli, mesaj, tamAdres) = await _googleForm.UrlDogrulaAsync(url, HttpContext.RequestAborted);
         if (!gecerli)
         {
             TempData["PopupBaslik"] = "Google Form adresi geçersiz";
@@ -170,7 +175,7 @@ public class StudentController : Controller
             return RedirectToAction(nameof(Profil));
         }
 
-        await _profil.GoogleFormUrlKaydet(ogrenci.Id, url.Trim());
+        await _profil.GoogleFormUrlKaydet(ogrenci.Id, tamAdres); // kısa bağlantı verildiyse tam adresi saklanır
         TempData["Mesaj"] = "Google Form adresi kaydedildi. " + mesaj;
         return RedirectToAction(nameof(Profil));
     }

@@ -29,6 +29,19 @@ package "Enums" {
     FormatHatasi
     Uyari
   }
+  enum AdminIslemTuru {
+    BelgeTamamlandi
+    DurumDegistirildi
+    BelgeSilindi
+    GoogleFormGonderildi
+    AdminOlusturuldu
+    VeriSetiYuklendi
+    Ek17Indirildi
+    CsvIndirildi
+    BelgeDosyasiAcildi
+    AdminPasifYapildi
+    AdminAktifYapildi
+  }
 }
 
 package "Models" {
@@ -40,11 +53,19 @@ package "Models" {
     + Rol : UserRole {readOnly}
     + HataliGirisSayisi : int {readOnly}
     + KilitBitisZamani : DateTime? {readOnly}
+    + AktifMi : bool {readOnly}
+    + GuvenlikDamgasi : string {readOnly}
+    + SifreDegistirmeli : bool {readOnly}
     + {static} MaxHataliGiris : int = 5
     + {static} KilitSuresiDakika : int = 15
     + KilitliMi() : bool
     + HataliGirisKaydet()
     + SayaciSifirla()
+    + SifreDegistir(yeniSifreHash : string)
+    + SifreDegistirmeyeZorla()
+    + PasifYap()
+    + AktifYap()
+    + DamgaYenile()
     + {abstract} AnaSayfa() : string
   }
 
@@ -67,6 +88,8 @@ package "Models" {
   }
 
   class Admin {
+    + KurucuMu : bool {readOnly}
+    + KurucuYap()
     + AnaSayfa() : string <<override>>
   }
 
@@ -84,6 +107,13 @@ package "Models" {
     + GoogleFormGonderildi : bool {readOnly}
     + GoogleFormDurumu : string? {readOnly}
     + GoogleFormTarihi : DateTime? {readOnly}
+    + Surum : Guid {readOnly, concurrency token}
+    + IslemBekliyor : bool {readOnly}
+    + GoogleFormBekliyorMu : bool
+    + IslemeAl()
+    + IslemBitti()
+    + GoogleFormSirayaAl()
+    + GoogleFormTekrarDenenecek(mesaj : string)
     + IncelemeyeAl()
     + HataliOlarakIsaretle()
     + Onayla()
@@ -133,6 +163,17 @@ package "Models" {
     + KullaniciAdi : string
     + Tarih : DateTime
     + BasariliMi : bool
+  }
+
+  class AdminLog {
+    + Id : int
+    + AdminId : int
+    + AdminKullaniciAdi : string
+    + Islem : AdminIslemTuru
+    + DocumentId : int?
+    + BelgeOzeti : string?
+    + Aciklama : string?
+    + Tarih : DateTime
   }
 
   class VeriSetiKaydi {
@@ -192,6 +233,16 @@ note bottom of VeriSetiKaydi
   Kullanıcı hesabı DEĞİLDİR, sadece
   admin tarafı karşılaştırma içindir.
   Belgeyle OgrenciNo üzerinden eşleşir.
+end note
+
+AdminLog --> AdminIslemTuru
+AdminLog ..> Admin : AdminId (FK yok)
+AdminLog ..> Document : DocumentId (FK yok)
+
+note bottom of AdminLog
+  Denetim izi: kim, ne zaman, hangi belgeye, ne yaptı.
+  FK yok: belge silinse de kayıt kalır; admin adı ve
+  belge özeti kayıt anında kopyalanır.
 end note
 
 note bottom of LoginLog

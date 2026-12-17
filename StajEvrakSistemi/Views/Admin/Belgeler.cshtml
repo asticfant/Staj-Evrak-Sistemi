@@ -1,4 +1,4 @@
-@model List<Document>
+@model SayfaliListe<Document>
 @{
     ViewData["Title"] = "Belgeler";
     // Controller önceki filtreyi ViewData["Filtre"] ile geri gönderiyor; kutular dolu kalsın.
@@ -43,10 +43,11 @@
 <partial name="_Filtre" model="filtre" />
 
 <div class="d-flex justify-content-between align-items-center mb-2">
-    <span class="text-secondary small">@Model.Count belge</span>
+    <span class="text-secondary small">@Model.Toplam belge</span>
     <a class="btn btn-sm btn-outline-primary" asp-action="BelgelerCsv" asp-all-route-data="@FiltreRota(filtre)">
         <i class="bi bi-filetype-csv me-1"></i>Listeyi Excel'e (CSV) aktar
     </a>
 </div>
 
-<partial name="_BelgeTablosu" model="Model" />
+<partial name="_BelgeTablosu" model="Model.Kayitlar" />
+<partial name="_Sayfalama" model="Model" />

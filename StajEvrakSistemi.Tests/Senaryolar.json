@@ -1,0 +1,282 @@
+[
+  {
+    "ad": "01_Ahmet_Yilmaz",
+    "dogru": {
+      "AdSoyad": "Ahmet Yılmaz",
+      "TcKimlikNo": "15263478916",
+      "Uyruk": "T.C.",
+      "OgrenciNo": "230000001",
+      "DogumTarihi": "2001-01-01",
+      "Adres": "Cumhuriyet Mah., İnönü Cad., Bina No: 1, Daire No: 1, İzmit/Kocaeli",
+      "Bolum": "Yazılım Mühendisliği",
+      "Ek16TeslimYili": "2026-2027",
+      "OncekiStajGunSayisi": 20,
+      "Email": "ahmet.yilmaz@ogr.kou.edu.tr",
+      "Telefon": "+90 530 111 22 33",
+      "SaglikYardimiStatusu": "2- Anne-Baba üzerinden sağlık yardımı almaktayım"
+    },
+    "isyeri": {
+      "adi": "Marmara Yazılım A.Ş.",
+      "adres": "Kozluk Mah., Teknopark Cad., Bina No: 3, Daire No: 12, İzmit/Kocaeli",
+      "tel": "+90 262 303 10 10",
+      "email": "ik@marmarayazilim.com.tr",
+      "muhendis": 8
+    },
+    "beklenenDurum": "Onaylandi",
+    "hataliAlanlar": []
+  },
+  {
+    "ad": "02_Fatma_Demir",
+    "dogru": {
+      "AdSoyad": "Fatma Demir",
+      "TcKimlikNo": "26374859150",
+      "Uyruk": "T.C.",
+      "OgrenciNo": "230000002",
+      "DogumTarihi": "2002-02-02",
+      "Adres": "Atatürk Mah., Gazi Cad., Bina No: 2, Daire No: 2, Gebze/Kocaeli",
+      "Bolum": "Bilgisayar Mühendisliği",
+      "Ek16TeslimYili": "2026-2027",
+      "OncekiStajGunSayisi": 30,
+      "Email": "fatma.demir@ogr.kou.edu.tr",
+      "Telefon": "+90 532 222 33 44",
+      "SaglikYardimiStatusu": "1- Genel Sağlık sigortası kapsamındayım"
+    },
+    "isyeri": {
+      "adi": "Körfez Otomasyon Ltd. Şti.",
+      "adres": "Yeni Mah., Sanayi Cad., Bina No: 14, Daire No: 2, Gebze/Kocaeli",
+      "tel": "+90 262 528 44 00",
+      "email": "info@korfezotomasyon.com.tr",
+      "muhendis": 3
+    },
+    "beklenenDurum": "Onaylandi",
+    "hataliAlanlar": []
+  },
+  {
+    "ad": "03_Mehmet_Sahin",
+    "dogru": {
+      "AdSoyad": "Mehmet Şahin",
+      "TcKimlikNo": "37485916250",
+      "Uyruk": "T.C.",
+      "OgrenciNo": "230000003",
+      "DogumTarihi": "2003-03-03",
+      "Adres": "Fatih Mah., İstiklal Cad., Bina No: 3, Daire No: 3, Darıca/Kocaeli",
+      "Bolum": "Yazılım Mühendisliği",
+      "Ek16TeslimYili": "2026-2027",
+      "OncekiStajGunSayisi": 0,
+      "Email": "mehmet.sahin@ogr.kou.edu.tr",
+      "Telefon": "+90 533 333 44 55",
+      "SaglikYardimiStatusu": "3- Sosyal Sigortalar Kurumu’na tabi olarak çalıştığımdan kendi sağlık yardımım var"
+    },
+    "isyeri": {
+      "adi": "Anadolu Veri Teknolojileri A.Ş.",
+      "adres": "Barbaros Mah., Ihlamur Cad., Bina No: 8, Daire No: 21, Ataşehir/İstanbul",
+      "tel": "+90 216 555 20 20",
+      "email": "kariyer@anadoluveri.com.tr",
+      "muhendis": 35
+    },
+    "beklenenDurum": "HataliEksik",
+    "hataliAlanlar": [
+      "Telefon"
+    ]
+  },
+  {
+    "ad": "04_Ayse_Ozturk",
+    "dogru": {
+      "AdSoyad": "Ayşe Öztürk",
+      "TcKimlikNo": "99512407836",
+      "Uyruk": "Yabancı",
+      "OgrenciNo": "230000004",
+      "DogumTarihi": "2004-04-04",
+      "Adres": "Yenişehir Mah., Vatan Cad., Bina No: 4, Daire No: 4, Gölcük/Kocaeli",
+      "Bolum": "Bilgisayar Mühendisliği",
+      "Ek16TeslimYili": "2026-2027",
+      "OncekiStajGunSayisi": 40,
+      "Email": "ayse.ozturk@ogr.kou.edu.tr",
+      "Telefon": "+90 534 444 55 66",
+      "SaglikYardimiStatusu": "6- Herhangi bir sosyal güvencem olmadığından sağlık yardımı alamıyorum"
+    },
+    "isyeri": {
+      "adi": "Marmara Yazılım A.Ş.",
+      "adres": "Kozluk Mah., Teknopark Cad., Bina No: 3, Daire No: 12, İzmit/Kocaeli",
+      "tel": "+90 262 303 10 10",
+      "email": "ik@marmarayazilim.com.tr",
+      "muhendis": 8
+    },
+    "beklenenDurum": "Onaylandi",
+    "hataliAlanlar": []
+  },
+  {
+    "ad": "05_Mustafa_Kaya",
+    "dogru": {
+      "AdSoyad": "Mustafa Kaya",
+      "TcKimlikNo": "48596127350",
+      "Uyruk": "T.C.",
+      "OgrenciNo": "230000005",
+      "DogumTarihi": "2005-05-05",
+      "Adres": "Kadıköy Mah., Millet Cad., Bina No: 5, Daire No: 5, Karamürsel/Kocaeli",
+      "Bolum": "Yazılım Mühendisliği",
+      "Ek16TeslimYili": "2026-2027",
+      "OncekiStajGunSayisi": 20,
+      "Email": "mustafa.kaya@ogr.kou.edu.tr",
+      "Telefon": "+90 535 555 66 77",
+      "SaglikYardimiStatusu": "2- Anne-Baba üzerinden sağlık yardımı almaktayım"
+    },
+    "isyeri": {
+      "adi": "Anadolu Veri Teknolojileri A.Ş.",
+      "adres": "Barbaros Mah., Ihlamur Cad., Bina No: 8, Daire No: 21, Ataşehir/İstanbul",
+      "tel": "+90 216 555 20 20",
+      "email": "kariyer@anadoluveri.com.tr",
+      "muhendis": 35
+    },
+    "beklenenDurum": "HataliEksik",
+    "hataliAlanlar": [
+      "Email",
+      "Adres"
+    ]
+  },
+  {
+    "ad": "06_Mevlut_Alp_Kilinc",
+    "dogru": {
+      "AdSoyad": "Mevlüt Alp Kılınç",
+      "TcKimlikNo": "59617238450",
+      "Uyruk": "T.C.",
+      "OgrenciNo": "230000006",
+      "DogumTarihi": "2001-06-06",
+      "Adres": "Cumhuriyet Mah., İnönü Cad., Bina No: 6, Daire No: 6, İzmit/Kocaeli",
+      "Bolum": "Yazılım Mühendisliği",
+      "Ek16TeslimYili": "2026-2027",
+      "OncekiStajGunSayisi": 20,
+      "Email": "mevlut.kilinc@ogr.kou.edu.tr",
+      "Telefon": "+90 536 666 77 88",
+      "SaglikYardimiStatusu": "2- Anne-Baba üzerinden sağlık yardımı almaktayım"
+    },
+    "isyeri": {
+      "adi": "Marmara Yazılım A.Ş.",
+      "adres": "Kozluk Mah., Teknopark Cad., Bina No: 3, Daire No: 12, İzmit/Kocaeli",
+      "tel": "+90 262 303 10 10",
+      "email": "ik@marmarayazilim.com.tr",
+      "muhendis": 8
+    },
+    "beklenenDurum": "HataliEksik",
+    "hataliAlanlar": [
+      "OgrenciOnayi",
+      "DanismanOnayi"
+    ]
+  },
+  {
+    "ad": "07_Ayca_Celik",
+    "dogru": {
+      "AdSoyad": "Ayça Çelik",
+      "TcKimlikNo": "61728349550",
+      "Uyruk": "T.C.",
+      "OgrenciNo": "230000007",
+      "DogumTarihi": "2002-07-07",
+      "Adres": "Atatürk Mah., Gazi Cad., Bina No: 7, Daire No: 7, Gebze/Kocaeli",
+      "Bolum": "Bilgisayar Mühendisliği",
+      "Ek16TeslimYili": "2026-2027",
+      "OncekiStajGunSayisi": 30,
+      "Email": "ayca.celik@ogr.kou.edu.tr",
+      "Telefon": "+90 537 777 88 99",
+      "SaglikYardimiStatusu": "4- Bağ-Kur’a tabi olarak çalıştığımdan kendi sağlık yardımım var"
+    },
+    "isyeri": {
+      "adi": "Körfez Otomasyon Ltd. Şti.",
+      "adres": "Yeni Mah., Sanayi Cad., Bina No: 14, Daire No: 2, Gebze/Kocaeli",
+      "tel": "+90 262 528 44 00",
+      "email": "info@korfezotomasyon.com.tr",
+      "muhendis": 3
+    },
+    "beklenenDurum": "HataliEksik",
+    "hataliAlanlar": [
+      "TcKimlikNo"
+    ]
+  },
+  {
+    "ad": "08_Burak_Yildiz",
+    "dogru": {
+      "AdSoyad": "Burak Yıldız",
+      "TcKimlikNo": "72839450660",
+      "Uyruk": "T.C.",
+      "OgrenciNo": "230000008",
+      "DogumTarihi": "2003-08-08",
+      "Adres": "Fatih Mah., İstiklal Cad., Bina No: 8, Daire No: 8, Darıca/Kocaeli",
+      "Bolum": "Yazılım Mühendisliği",
+      "Ek16TeslimYili": "2026-2027",
+      "OncekiStajGunSayisi": 0,
+      "Email": "burak.yildiz@ogr.kou.edu.tr",
+      "Telefon": "+90 538 888 99 00",
+      "SaglikYardimiStatusu": "1- Genel Sağlık sigortası kapsamındayım"
+    },
+    "isyeri": {
+      "adi": "Anadolu Veri Teknolojileri A.Ş.",
+      "adres": "Barbaros Mah., Ihlamur Cad., Bina No: 8, Daire No: 21, Ataşehir/İstanbul",
+      "tel": "+90 216 555 20 20",
+      "email": "kariyer@anadoluveri.com.tr",
+      "muhendis": 35
+    },
+    "beklenenDurum": "HataliEksik",
+    "hataliAlanlar": [
+      "Telefon",
+      "IsverenImzaKase"
+    ]
+  },
+  {
+    "ad": "09_Cem_Arslan",
+    "dogru": {
+      "AdSoyad": "Cem Arslan",
+      "TcKimlikNo": "83940561770",
+      "Uyruk": "T.C.",
+      "OgrenciNo": "230000009",
+      "DogumTarihi": "2004-09-09",
+      "Adres": "Kadıköy Mah., Millet Cad., Bina No: 9, Daire No: 9, Karamürsel/Kocaeli",
+      "Bolum": "Bilgisayar Mühendisliği",
+      "Ek16TeslimYili": "2026-2027",
+      "OncekiStajGunSayisi": 40,
+      "Email": "cem.arslan@ogr.kou.edu.tr",
+      "Telefon": "+90 539 999 00 11",
+      "SaglikYardimiStatusu": "2- Anne-Baba üzerinden sağlık yardımı almaktayım"
+    },
+    "isyeri": {
+      "adi": "Marmara Yazılım A.Ş.",
+      "adres": "Kozluk Mah., Teknopark Cad., Bina No: 3, Daire No: 12, İzmit/Kocaeli",
+      "tel": "+90 262 303 10 10",
+      "email": "ik@marmarayazilim.com.tr",
+      "muhendis": 8
+    },
+    "beklenenDurum": "HataliEksik",
+    "hataliAlanlar": [
+      "DogumTarihi",
+      "Ek16TeslimYili",
+      "StajGunSayisi"
+    ]
+  },
+  {
+    "ad": "10_Zeynep_Dogan",
+    "dogru": {
+      "AdSoyad": "Zeynep Doğan",
+      "TcKimlikNo": "99623518947",
+      "Uyruk": "Yabancı",
+      "OgrenciNo": "230000010",
+      "DogumTarihi": "2005-10-10",
+      "Adres": "Yenişehir Mah., Vatan Cad., Bina No: 10, Daire No: 10, Gölcük/Kocaeli",
+      "Bolum": "Yazılım Mühendisliği",
+      "Ek16TeslimYili": "2026-2027",
+      "OncekiStajGunSayisi": 20,
+      "Email": "zeynep.dogan@ogr.kou.edu.tr",
+      "Telefon": "+90 540 000 11 22",
+      "SaglikYardimiStatusu": "6- Herhangi bir sosyal güvencem olmadığından sağlık yardımı alamıyorum"
+    },
+    "isyeri": {
+      "adi": "Körfez Otomasyon Ltd. Şti.",
+      "adres": "Yeni Mah., Sanayi Cad., Bina No: 14, Daire No: 2, Gebze/Kocaeli",
+      "tel": "+90 262 528 44 00",
+      "email": "info@korfezotomasyon.com.tr",
+      "muhendis": 0
+    },
+    "beklenenDurum": "HataliEksik",
+    "hataliAlanlar": [
+      "TcKimlikNo",
+      "MuhendisSayisi"
+    ]
+  }
+]

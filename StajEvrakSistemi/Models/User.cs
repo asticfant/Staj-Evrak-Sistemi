@@ -19,6 +19,18 @@ public abstract class User
     public int HataliGirisSayisi { get; private set; }
     public DateTime? KilitBitisZamani { get; private set; }
 
+    /// <summary>Pasif hesap giriş yapamaz; açık oturumu da bir sonraki istekte kapanır.</summary>
+    public bool AktifMi { get; private set; } = true;
+
+    /// <summary>
+    /// Güvenlik damgası: oturum cookie'sine yazılır ve her istekte veritabanındakiyle karşılaştırılır.
+    /// Şifre değişince ya da hesap pasif yapılınca yenilenir; böylece eski oturumlar geçersiz olur.
+    /// </summary>
+    public string GuvenlikDamgasi { get; private set; } = YeniDamga();
+
+    /// <summary>İlk girişte (varsayılan şifreli hesap) şifre değiştirmeye zorlanır.</summary>
+    public bool SifreDegistirmeli { get; private set; }
+
     // EF Core için
     protected User() { }
 
@@ -64,4 +76,27 @@ public abstract class User
         HataliGirisSayisi = 0;
         KilitBitisZamani = null;
     }
+
+    /// <summary>Yeni şifre (hash'lenmiş) atanır; diğer cihazlardaki oturumlar düşer.</summary>
+    public void SifreDegistir(string yeniSifreHash)
+    {
+        SifreHash = yeniSifreHash;
+        SifreDegistirmeli = false;
+        DamgaYenile();
+    }
+
+    public void SifreDegistirmeyeZorla() => SifreDegistirmeli = true;
+
+    public void PasifYap()
+    {
+        AktifMi = false;
+        DamgaYenile();
+    }
+
+    public void AktifYap() => AktifMi = true;
+
+    /// <summary>Damga boşsa (eski kayıt) üretir; doluysa yenisini verir.</summary>
+    public void DamgaYenile() => GuvenlikDamgasi = YeniDamga();
+
+    private static string YeniDamga() => Guid.NewGuid().ToString("N");
 }

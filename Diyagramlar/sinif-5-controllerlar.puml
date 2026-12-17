@@ -8,7 +8,11 @@ package "Controllers" {
     + Kayit(form : KayitFormu)
     + Giris(form : GirisFormu)
     + Cikis()
+    + SifreDegistir(form : SifreDegistirFormu)  // [EnableRateLimiting]
     + ErisimEngellendi()
+  }
+  class BelgeController <<Authorize>> {
+    + Dosya(id : int)  // admin ya da belgenin sahibi
   }
   class StudentController <<Authorize: Student>> {
     + Profil()
@@ -24,7 +28,7 @@ package "Controllers" {
     + Belgeler(filtre : BelgeFiltresi)
     + BelgelerCsv(filtre : BelgeFiltresi)
     + Raporlar(filtre : BelgeFiltresi)
-    + Tamamlananlar()
+    + Tamamlananlar(sayfa : int?)
     + BelgeDetay(documentId : int)
     + Tamamla(documentId : int)
     + DurumGuncelle(documentId : int, durum : DocumentDurum)
@@ -35,6 +39,8 @@ package "Controllers" {
     + Ek17(documentId : int)
     + Ek17Liste(bolum, ogretimYili, duzenleyen, telefon)
     + GoogleFormGonder(documentId : int)
+    + IslemKayitlari(filtre : IslemKaydiFiltresi)
+    + AdminDurumu(adminId : int, aktif : bool, mevcutSifre : string)  // kurucu
   }
 }
 
@@ -53,6 +59,8 @@ package "Services (detayı Diyagram 3 ve 4'te)" {
   class BelgeSorguService <<ref>>
   class DatasetImportService <<ref>>
   class Ek17Generator <<ref>>
+  class AdminLogService <<ref>>
+  interface IDosyaDeposu <<ref>>
 }
 
 AccountController ..> AuthService
@@ -67,6 +75,10 @@ AdminController ..> BelgeSorguService
 AdminController ..> DocumentService
 AdminController ..> DatasetImportService
 AdminController ..> Ek17Generator
+AdminController ..> AdminLogService : işlem kaydı / listeleme
+BelgeController ..> IDosyaDeposu
+BelgeController ..> AdminLogService : admin açışı kaydı
+BelgeController ..> AuthService
 
 note bottom of AccountController
   Giriş yapmamış kullanıcı → Giris()

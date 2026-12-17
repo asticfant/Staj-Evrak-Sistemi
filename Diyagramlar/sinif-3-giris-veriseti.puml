@@ -9,6 +9,7 @@ package "Models (detayı Diyagram 1'de)" {
   class Student <<ref>>
   class Admin <<ref>>
   class LoginLog <<ref>>
+  class AdminLogService <<ref>>
   class VeriSetiKaydi <<ref>>
 }
 
@@ -22,6 +23,8 @@ package "Services" {
     + KayitOl(kullaniciAdi : string, email : string, sifre : string, sifreTekrar : string) : IslemSonucu
     + AdminOlustur(yapan : Admin, form : AdminFormu) : IslemSonucu
     + Adminler() : List<Admin>
+    + AdminDurumuDegistir(yapan : Admin, hedefId : int, aktif : bool, mevcutSifre : string) : IslemSonucu
+    + SifreDegistir(kullanici : User, mevcutSifre : string, yeniSifre : string) : IslemSonucu
     + SifreDogruMu(kullanici : User, sifre : string) : bool
     + GirisYap(kullaniciAdiVeyaEmail : string, sifre : string) : GirisSonucu
     + CikisYap()
@@ -29,7 +32,7 @@ package "Services" {
     - KullaniciVarMi(kullaniciAdi : string, email : string) : bool
     - KullaniciBul(girdi : string) : User
     - LogKaydet(kullaniciAdi : string, basariliMi : bool)
-    - ClaimsOlustur(user : User) : ClaimsPrincipal
+    + {static} ClaimsOlustur(user : User) : ClaimsPrincipal
   }
   class ProfilService {
     + ProfilGetir(studentId : int) : Student
@@ -46,9 +49,32 @@ package "Services" {
   }
   class BCryptPasswordHasher
   class DbSeeder {
-    + AdminOlustur()
+    + Hazirla()
+    - KurucuAdminiHazirla()
+    - GuvenlikDamgalariniDoldur()
+    - DosyaYollariniGoreliYap()
   }
 }
+
+package "Guvenlik" {
+  class OturumDogrulayici <<static>> {
+    + {static} DogrulaAsync(context) : Task
+  }
+  class SifreDegistirmeZorunluFiltresi {
+    + OnActionExecuting(context)
+  }
+  class HizSiniri <<static>> {
+    + {static} Giris : string
+    + {static} Yukleme : string
+    + {static} AddHizSinirlari(services)
+  }
+}
+
+note bottom of OturumDogrulayici
+  Cookie her istekte doğrulanır: kullanıcı var mı, aktif mi,
+  güvenlik damgası (şifre değişince / pasif yapılınca yenilenir)
+  cookie'dekiyle aynı mı? Değilse oturum hemen kapanır.
+end note
 
 package "Sonuc / Form Nesneleri" {
   class IslemSonucu {
@@ -87,6 +113,7 @@ AuthService ..> GirisSonucu
 AuthService ..> User
 AuthService ..> Student : kayıtta oluşturur
 AuthService ..> LoginLog
+AuthService ..> AdminLogService : admin oluşturma kaydı
 
 ProfilService ..> Student
 ProfilService ..> ProfilFormu
@@ -101,4 +128,7 @@ DatasetImportService ..> KimlikValidatorSecici
 
 DbSeeder ..> IPasswordHasher
 DbSeeder ..> Admin
+OturumDogrulayici ..> User : AktifMi, GuvenlikDamgasi
+SifreDegistirmeZorunluFiltresi ..> AuthService : SifreDegistirClaim
+DbSeeder ..> Admin : kurucu admin
 @enduml

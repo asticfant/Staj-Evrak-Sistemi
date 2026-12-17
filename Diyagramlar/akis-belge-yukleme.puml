@@ -31,10 +31,15 @@ if (İlk byte'lar (dosya imzası)\nuzantıyla uyuşuyor mu?) then (hayır)
   :"Dosyanın içeriği uzantısıyla uyuşmuyor";
   stop
 endif
-:Dosya uploads klasörüne GUID adıyla kaydedilir;
-:Document (Yüklendi) + StajBilgisi\nveritabanına kaydedilir;
-
-|Sunucu (BelgeIslemeService)|
+:IDosyaDeposu: dosya GUID adıyla kaydedilir\n(veritabanına sadece dosya adı);
+:Document (Yüklendi, IslemBekliyor) + StajBilgisi\nveritabanına kaydedilir;
+:İş kuyruğa bırakılır (IBelgeKuyrugu);
+fork
+  |Tarayıcı|
+  :Rapor sayfası hemen açılır:\n"Belgen okunuyor", sayfa 4 sn'de bir yenilenir;
+  detach
+fork again
+|Arka plan (BelgeKuyruguIsleyici → BelgeIslemeService)|
 :IncelemeyeAl() → durum İnceleniyor;
 if (Dosya türü için okuyucu var mı?\n(DOCX, PDF, JPEG, PNG)) then (hayır, .doc)
   :Belge İnceleniyor'da kalır,\nadmin elle inceler;
@@ -58,9 +63,8 @@ if (Uyuşmazlık, boş alan ya da kural ihlali var mı?) then (evet)
 else (hayır)
   :Onayla() → Onaylandı;
 endif
-:Sonuçlar kaydedilir;
-
-|Tarayıcı|
-:Rapor sayfasına yönlendirilir\n(girilen ve okunan değer yan yana);
+:IslemBitti(); sonuçlar kaydedilir;
+:Rapor sayfası bir sonraki yenilemede sonucu gösterir\n(girilen ve okunan değer yan yana);
+end fork
 stop
 @enduml
