@@ -1,4 +1,7 @@
+using PDFtoImage;
+using SkiaSharp;
 using UglyToad.PdfPig;
+using UglyToad.PdfPig.Annotations;
 using UglyToad.PdfPig.Content;
 using UglyToad.PdfPig.Core;
 
@@ -10,6 +13,10 @@ namespace StajEvrakSistemi.Readers;
 /// Sayfadaki yatay/dikey çizgiler toplanır, TabloKurucu bunlardan hücreleri kurar ve kelimeleri dağıtır.
 ///
 /// Taranmış PDF'te (sayfa tek bir resimden ibaret, metin yok) sayfadaki resim OCR okuyucusuna verilir.
+///
+/// Tabletle / dijital kalemle doldurulmuş PDF'te el yazısı sayfa içeriğinde değil, sayfanın üstündeki
+/// mürekkep (Ink), damga (Stamp) ya da serbest metin (FreeText) notlarındadır; PdfPig bunları okumaz.
+/// Böyle bir not varsa sayfa notlarla birlikte 300 dpi resme çevrilir (PDFtoImage / PDFium) ve OCR yoluna verilir.
 /// </summary>
 public class PdfReader : Ek16FormOkuyucu
 {
@@ -32,6 +39,12 @@ public class PdfReader : Ek16FormOkuyucu
             if (kelimeler.Count == 0)
             {
                 TaranmisSayfayiOku(sayfa, icerik);
+                continue;
+            }
+
+            if (_ocr != null && ElYazisiNotuVar(sayfa))
+            {
+                NotluSayfayiOku(dosyaYolu, sayfa.Number - 1, icerik);
                 continue;
             }
 
@@ -80,9 +93,45 @@ public class PdfReader : Ek16FormOkuyucu
             return;
         }
 
-        var taranmis = _ocr.GoruntudenOku(baytlar);
-        icerik.Tablolar.AddRange(taranmis.Tablolar);
+        OcrSonucunuEkle(_ocr.GoruntudenOku(baytlar), icerik);
+    }
+
+    /// <summary>Sayfada el yazısı taşıyabilecek bir not (mürekkep, damga, serbest metin) var mı?</summary>
+    private static bool ElYazisiNotuVar(Page sayfa)
+    {
+        try
+        {
+            return sayfa.GetAnnotations().Any(n =>
+                n.Type is AnnotationType.Ink or AnnotationType.Stamp or AnnotationType.FreeText);
+        }
+        catch
+        {
+            return false; // bozuk not sözlüğü: sayfayı normal metin olarak oku
+        }
+    }
+
+    /// <summary>Sayfayı notlarıyla birlikte resme çevirip OCR (ve açıksa el yazısı okuyucu) ile okur.</summary>
+    private void NotluSayfayiOku(string dosyaYolu, int sayfaIndeksi, FormIcerigi icerik)
+    {
+        byte[] png;
+        using (var akis = File.OpenRead(dosyaYolu))
+        using (var resim = Conversion.ToImage(akis, page: sayfaIndeksi,
+                   options: new RenderOptions(Dpi: 300, WithAnnotations: true, WithFormFill: true)))
+        using (var veri = resim.Encode(SKEncodedImageFormat.Png, 100))
+        {
+            png = veri.ToArray();
+        }
+        OcrSonucunuEkle(_ocr.GoruntudenOku(png), icerik);
+    }
+
+    private static void OcrSonucunuEkle(FormIcerigi ocrSonucu, FormIcerigi icerik)
+    {
+        icerik.Tablolar.AddRange(ocrSonucu.Tablolar);
         icerik.OcrIle = true;
+        foreach (var (alan, deger) in ocrSonucu.ElYazisiAlanlari)
+        {
+            icerik.ElYazisiAlanlari[alan] = deger;
+        }
     }
 
     /// <summary>

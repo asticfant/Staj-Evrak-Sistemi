@@ -44,15 +44,33 @@ public class OcrReader : Ek16FormOkuyucu
     public const byte KoyuEsigi = 140;
 
     private readonly IOcrMotoru _motor;
+    private readonly IElYazisiOkuyucu? _elYazisi;
 
-    public OcrReader(IOcrMotoru motor)
+    public OcrReader(IOcrMotoru motor, IElYazisiOkuyucu? elYazisi = null)
     {
         _motor = motor;
+        _elYazisi = elYazisi;
     }
 
     protected override FormIcerigi TablolariOku(string dosyaYolu) => GoruntudenOku(File.ReadAllBytes(dosyaYolu));
 
     public FormIcerigi GoruntudenOku(byte[] goruntu)
+    {
+        var icerik = TablolariKur(goruntu);
+
+        // El yazısı: Tesseract basılı metni okur, el yazısını okuyamaz. Görme modeli açıksa metin alanlarını o okur
+        // (tablo, imza / kaşe ve onay kutuları yine yukarıdaki piksel analizinden gelir).
+        if (_elYazisi is { EtkinMi: true })
+        {
+            foreach (var (alan, deger) in _elYazisi.Oku(goruntu))
+            {
+                icerik.ElYazisiAlanlari[alan] = deger;
+            }
+        }
+        return icerik;
+    }
+
+    private FormIcerigi TablolariKur(byte[] goruntu)
     {
         var icerik = new FormIcerigi { OcrIle = true };
         var sayfa = _motor.Hazirla(goruntu);

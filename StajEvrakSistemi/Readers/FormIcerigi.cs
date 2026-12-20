@@ -11,6 +11,12 @@ public class FormIcerigi
 
     /// <summary>Tablolar OCR ile mi okundu? (taranmış belge; karşılaştırmada küçük yazım farkları tolere edilir)</summary>
     public bool OcrIle { get; set; }
+
+    /// <summary>
+    /// El yazısı okuyucunun (IElYazisiOkuyucu) okuduğu metin alanları. Boş değilse Ek16FormOkuyucu,
+    /// Tesseract'tan gelen değerlerin yerine bunları koyar.
+    /// </summary>
+    public Dictionary<string, string> ElYazisiAlanlari { get; } = new();
 }
 
 public class FormTablosu
