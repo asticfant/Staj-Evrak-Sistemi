@@ -51,6 +51,8 @@ builder.Services.AddHostedService<BelgeKuyruguIsleyici>();
 
 // --- Belge okuyucular (taranmış belgeler için OCR: Tesseract motoru bir kez yüklenir) ---
 builder.Services.AddSingleton<IOcrMotoru, TesseractOcrMotoru>();
+// El yazısı (HTR): Gemini görme modeli. Anahtar yoksa ya da "ElYazisi:Etkin" false ise devre dışı, Tesseract ile devam edilir.
+builder.Services.AddHttpClient<IElYazisiOkuyucu, GeminiElYazisiOkuyucu>();
 builder.Services.AddScoped<OcrReader>();
 builder.Services.AddScoped<DocxReader>();
 builder.Services.AddScoped<PdfReader>();

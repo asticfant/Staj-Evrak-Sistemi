@@ -186,7 +186,7 @@ public class AdminController : Controller
         return View(form);
     }
 
-    // ---------------- Final ----------------
+    // ---------------- Raporlar, Ek-17, Google Form, yöneticiler ----------------
 
     /// <summary>
     /// Tek öğrencilik Ek-17 (Staj Başvuru Listesi): belge detayından, yalnızca bu öğrencinin satırıyla.

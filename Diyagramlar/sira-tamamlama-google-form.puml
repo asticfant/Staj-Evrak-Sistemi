@@ -1,0 +1,54 @@
+@startuml sira-tamamlama-google-form
+title Sıra Diyagramı 2 – Admin Tamamlama ve Google Form'a Gönderim
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+autonumber
+
+actor "Admin" as A
+participant "AdminController" as AC
+participant "DocumentService" as DS
+participant "AdminLogService" as L
+database "SQLite" as DB
+queue "IBelgeKuyrugu" as K
+participant "BelgeKuyruguIsleyici" as I
+participant "GoogleFormGonderimService" as GS
+participant "GoogleFormIntegrationService" as GF
+participant "GoogleFormAyristirici\n<<static>>" as GA
+boundary "Google Forms" as G
+
+A -> AC : POST Tamamla(belgeId)\n(ya da menüden "Tamamlandı")
+AC -> DS : Tamamla(belgeId, admin)
+DS -> DS : belge.Tamamla() (Onaylandı değilse hata)\nGoogleFormSirayaAl()
+DS -> L : Ekle(admin, BelgeTamamlandi, belge)
+DS -> DB : SaveChanges (Surum kontrolü)
+alt başka admin aynı anda değiştirdi
+  DB --> DS : DbUpdateConcurrencyException
+  DS --> AC : "Belge bu sırada değişti"
+else kaydedildi
+  DS -> K : Ekle(GoogleFormGonder, belgeId, adminId)
+  DS --> AC : "Gönderiliyor…"
+end
+AC --> A : Belge detayı (sonuç gelene kadar yenilenir)
+
+== Arka plan ==
+I -> K : AlAsync()
+I -> GS : GonderAsync(belgeId, adminId, deneme)
+GS -> DB : belge + öğrenci + okunan alanlar
+GS -> GS : BasvuruOlustur(belge, tatiller)\n(okunamadıysa gün sayısı staj formundan)
+GS -> GF : GonderAsync(formUrl, basvuru)
+GF -> GF : TamAdreseCevirAsync()\n(forms.gle → …/viewform)
+GF -> G : GET viewform
+G --> GF : HTML (FB_PUBLIC_LOAD_DATA_)
+GF -> GA : SorulariAyristir(html)\nGonderimPaketi(sorular, basvuru)
+GA --> GF : entry.X = değer listesi
+GF -> G : POST formResponse
+G --> GF : onay sayfası / hata
+GF --> GS : FormGonderimSonucu
+alt geçici hata ve deneme < 3
+  GS -> DB : "Tekrar denenecek"
+  I -> K : 30 sn / 2 dk sonra Ekle(deneme + 1)
+else sonuç kesin
+  GS -> DB : GoogleFormSonucuKaydet()
+  GS -> L : Ekle(admin, GoogleFormGonderildi, sonuç)
+end
+@enduml

@@ -62,7 +62,7 @@ public class BelgeFiltresi
         DosyaTuru == null && BulguTuru == null && GoogleForm == null;
 }
 
-/// <summary>Admin rapor sayfasının özeti (Final: raporlar ve veri filtreleme).</summary>
+/// <summary>Admin rapor sayfasının özeti (raporlar ve veri filtreleme).</summary>
 public class RaporOzeti
 {
     public int Toplam { get; set; }

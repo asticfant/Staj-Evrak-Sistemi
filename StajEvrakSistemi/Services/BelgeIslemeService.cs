@@ -111,7 +111,7 @@ public class BelgeIslemeService
         if (alanlar.Count == 0)
         {
             _log.LogInformation("Belge {Belge}: Ek-16 alanı bulunamadı ({Tur})", document.Id, document.DosyaTuru);
-            // Metin içermeyen (taranmış) PDF -> OCR gerekir, final
+            // Hiç alan bulunamadı: farklı şablon ya da okunamayacak kadar bozuk görüntü; admin elle inceler
             document.Hatalar.Add(new ValidationIssue
             {
                 AlanAdi = "Belge",

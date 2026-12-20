@@ -44,15 +44,33 @@ public class OcrReader : Ek16FormOkuyucu
     public const byte KoyuEsigi = 140;
 
     private readonly IOcrMotoru _motor;
+    private readonly IElYazisiOkuyucu? _elYazisi;
 
-    public OcrReader(IOcrMotoru motor)
+    public OcrReader(IOcrMotoru motor, IElYazisiOkuyucu? elYazisi = null)
     {
         _motor = motor;
+        _elYazisi = elYazisi;
     }
 
     protected override FormIcerigi TablolariOku(string dosyaYolu) => GoruntudenOku(File.ReadAllBytes(dosyaYolu));
 
     public FormIcerigi GoruntudenOku(byte[] goruntu)
+    {
+        var icerik = TablolariKur(goruntu);
+
+        // El yazısı: Tesseract basılı metni okur, el yazısını okuyamaz. Görme modeli açıksa metin alanlarını o okur
+        // (tablo, imza / kaşe ve onay kutuları yine yukarıdaki piksel analizinden gelir).
+        if (_elYazisi is { EtkinMi: true })
+        {
+            foreach (var (alan, deger) in _elYazisi.Oku(goruntu))
+            {
+                icerik.ElYazisiAlanlari[alan] = deger;
+            }
+        }
+        return icerik;
+    }
+
+    private FormIcerigi TablolariKur(byte[] goruntu)
     {
         var icerik = new FormIcerigi { OcrIle = true };
         var sayfa = _motor.Hazirla(goruntu);
@@ -60,6 +78,9 @@ public class OcrReader : Ek16FormOkuyucu
         {
             return icerik;
         }
+
+        // Telefon fotoğrafı: masadaki kâğıdı bul, perspektifi düzelt, gölge / ışık farkını eşitle.
+        sayfa = SayfaDuzeltici.Duzelt(sayfa);
 
         // Eğik taranmış sayfada tablo çizgileri tek satıra düşmez; önce düzelt.
         sayfa = EgiklikDuzelt(sayfa);
@@ -233,13 +254,15 @@ public class OcrReader : Ek16FormOkuyucu
 
     /// <summary>
     /// Hücrede, OCR'ın kelime olarak tanıdığı yerler dışında mürekkep var mı? (imza, kaşe, el yazısı)
-    /// Kenarlıklara yakın şerit ve kelime kutuları sayılmaz.
+    /// Kenarlıklara yakın şerit ve kelime kutuları sayılmaz. Ayrıca yalnızca harften büyük lekeler sayılır:
+    /// telefon fotoğrafında OCR bazı basılı kelimeleri atlayabilir; atlanan harfler imza sanılmasın.
+    /// İmza / kaşe ya satır yüksekliğinden uzundur ya da uzun ve seyrek bir çizgidir (paraf, zikzak).
     /// </summary>
     private static bool KelimeDisiMurekkepVar(HucreAlani h, OcrSayfasi s, Func<double, double> ters, double pikselPerPunto)
     {
         var kenar = (int)Math.Ceiling(2.5 * pikselPerPunto);
-        int sol = (int)h.Sol + kenar, sag = (int)h.Sag - kenar;
-        int ust = (int)ters(h.Ust) + kenar, alt = (int)ters(h.Alt) - kenar;
+        int sol = Math.Max(0, (int)h.Sol + kenar), sag = Math.Min(s.Genislik, (int)h.Sag - kenar);
+        int ust = Math.Max(0, (int)ters(h.Ust) + kenar), alt = Math.Min(s.Yukseklik, (int)ters(h.Alt) - kenar);
         if (sag <= sol || alt <= ust)
         {
             return false;
@@ -250,19 +273,56 @@ public class OcrReader : Ek16FormOkuyucu
             .Select(k => (Sol: (int)k.Sol - pay, Sag: (int)k.Sag + pay, Ust: (int)ters(k.Ust) - pay, Alt: (int)ters(k.Alt) + pay))
             .ToList();
 
+        // Harf boyu: hücredeki kelimelerin ortanca yüksekliği (kelime yoksa ~9 punto). İmzayı harf sanıp
+        // okuyan OCR'ın kocaman "kelime" kutuları ölçüyü şişirmesin diye formdaki en büyük yazıyla (10 pt) sınırlanır.
+        var harfBoyu = Math.Min(10 * pikselPerPunto,
+            h.Kelimeler.Count > 0 ? Ortanca(h.Kelimeler.Select(k => k.Yukseklik)) : 9 * pikselPerPunto);
+
+        int bw = sag - sol, bh = alt - ust;
+        var gorulen = new bool[bw * bh];
+        var kuyruk = new Queue<(int X, int Y)>();
+        var parca = new List<(int X, int Y)>();
         var koyu = 0;
-        var toplam = (sag - sol) * (alt - ust);
-        for (var y = ust; y < alt; y++)
+        for (var y = 0; y < bh; y++)
         {
-            for (var x = sol; x < sag; x++)
+            for (var x = 0; x < bw; x++)
             {
-                if (!s.KoyuMu(x, y)) continue;
-                if (kutular.Any(k => x >= k.Sol && x <= k.Sag && y >= k.Ust && y <= k.Alt)) continue;
-                koyu++;
+                if (gorulen[y * bw + x] || !s.KoyuMu(sol + x, ust + y)) continue;
+
+                // Bağlı koyu bölgeyi topla
+                parca.Clear();
+                int pSol = x, pSag = x, pUst = y, pAlt = y;
+                gorulen[y * bw + x] = true; kuyruk.Enqueue((x, y));
+                while (kuyruk.Count > 0)
+                {
+                    var (cx, cy) = kuyruk.Dequeue();
+                    parca.Add((cx, cy));
+                    pSol = Math.Min(pSol, cx); pSag = Math.Max(pSag, cx); pUst = Math.Min(pUst, cy); pAlt = Math.Max(pAlt, cy);
+                    for (var dy = -1; dy <= 1; dy++)
+                        for (var dx = -1; dx <= 1; dx++)
+                        {
+                            int nx = cx + dx, ny = cy + dy;
+                            if (nx < 0 || ny < 0 || nx >= bw || ny >= bh || gorulen[ny * bw + nx]) continue;
+                            if (!s.KoyuMu(sol + nx, ust + ny)) continue;
+                            gorulen[ny * bw + nx] = true; kuyruk.Enqueue((nx, ny));
+                        }
+                }
+
+                double en = pSag - pSol + 1, boy = pAlt - pUst + 1;
+                var yogunluk = parca.Count / (en * boy);
+                var harftenBuyuk = boy > 1.6 * harfBoyu || (en > 4 * harfBoyu && yogunluk < 0.3);
+                if (!harftenBuyuk) continue;
+
+                foreach (var (px, py) in parca)
+                {
+                    int gx = sol + px, gy = ust + py;
+                    if (!kutular.Any(k => gx >= k.Sol && gx <= k.Sag && gy >= k.Ust && gy <= k.Alt)) koyu++;
+                }
             }
         }
 
         // Toz / tarama gürültüsü için küçük bir eşik: alanın %0,8'i ve en az 1 punto karelik mürekkep
+        var toplam = bw * bh;
         return koyu > Math.Max(toplam * 0.008, pikselPerPunto * pikselPerPunto * 4);
     }
 
@@ -286,6 +346,11 @@ public class OcrReader : Ek16FormOkuyucu
         // etiket hücresi de "1-Genel ..." gibi kelimeler içerir ama orada başka kelimeler çoğunluktadır.)
         if (etiketler.Count < 4 || etiketler.Count < h.Kelimeler.Count * 0.6)
         {
+            // Telefon fotoğrafında "1-" … "6-" etiketleri çoğu zaman okunamaz; kutuları şekillerinden bul
+            if (h.Kelimeler.Count > 0 && h.Kelimeler.Count <= 12)
+            {
+                KutulariSekildenOku(h, s, ters);
+            }
             return;
         }
 
@@ -322,6 +387,101 @@ public class OcrReader : Ek16FormOkuyucu
         var isaretli = enKoyu.Oran > ortanca * 1.25 + 0.03 ? enKoyu.No : null;
 
         h.Icerik.Metin = string.Join(" ", oranlar.OrderBy(o => o.No).Select(o => $"{o.No}-{(o.No == isaretli ? '☒' : '☐')}"));
+    }
+
+    /// <summary>
+    /// Etiketler okunamadığında: hücredeki koyu bağlı bölgelerden kare biçimli ve kutucuk boyutunda olanlar seçilir.
+    /// Tam 6 tanesi alt alta, aynı hizada ise bunlar seçenek kutularıdır (yukarıdan aşağı 1-6); içleri karşılaştırılır.
+    /// Rakamlar dar (en/boy ~0,5) olduğu için kare sayılmaz; bu yüzden başka hücrede yanlışlıkla tetiklenmez.
+    /// </summary>
+    private static void KutulariSekildenOku(HucreAlani h, OcrSayfasi s, Func<double, double> ters)
+    {
+        var ppp = s.Genislik / 595.0;
+        int x0 = (int)h.Sol + 3, x1 = (int)h.Sag - 3, y0 = (int)ters(h.Ust) + 3, y1 = (int)ters(h.Alt) - 3;
+        x0 = Math.Clamp(x0, 0, s.Genislik - 1); x1 = Math.Clamp(x1, 0, s.Genislik);
+        y0 = Math.Clamp(y0, 0, s.Yukseklik - 1); y1 = Math.Clamp(y1, 0, s.Yukseklik);
+        int bw = x1 - x0, bh = y1 - y0;
+        if (bw < 10 || bh < 10) return;
+
+        var gorulen = new bool[bw * bh];
+        var kareler = new List<(int Sol, int Ust, int Sag, int Alt)>();
+        var kuyruk = new Queue<(int X, int Y)>();
+        for (var y = 0; y < bh; y++)
+            for (var x = 0; x < bw; x++)
+            {
+                if (gorulen[y * bw + x] || !s.KoyuMu(x0 + x, y0 + y)) continue;
+                int sol = x, sag = x, ust = y, alt = y;
+                gorulen[y * bw + x] = true; kuyruk.Enqueue((x, y));
+                while (kuyruk.Count > 0)
+                {
+                    var (cx, cy) = kuyruk.Dequeue();
+                    sol = Math.Min(sol, cx); sag = Math.Max(sag, cx); ust = Math.Min(ust, cy); alt = Math.Max(alt, cy);
+                    for (var dy = -1; dy <= 1; dy++)
+                        for (var dx = -1; dx <= 1; dx++)
+                        {
+                            int nx = cx + dx, ny = cy + dy;
+                            if (nx < 0 || ny < 0 || nx >= bw || ny >= bh || gorulen[ny * bw + nx]) continue;
+                            if (!s.KoyuMu(x0 + nx, y0 + ny)) continue;
+                            gorulen[ny * bw + nx] = true; kuyruk.Enqueue((nx, ny));
+                        }
+                }
+                double hh = alt - ust + 1;
+                if (hh < 4 * ppp || hh > 14 * ppp) continue;
+
+                // Bulanık fotoğrafta "4-" etiketi (ya da yalnız tiresi) kutuya yapışabilir: kutu bölgenin sağ ucundaki karedir
+                int kSol = x0 + sol, kSag = x0 + sag;
+                if ((kSag - kSol + 1) / hh > 1.1)
+                {
+                    if ((kSag - kSol + 1) > 4 * hh) continue;
+                    kSol = kSag - (int)hh + 1;
+                }
+                double w = kSag - kSol + 1;
+                if (w / hh is < 0.75 or > 1.33) continue;
+
+                // Kutu dört kenarı çizili bir karedir; "3-", "5-" gibi rakam+tire grupları kareye benzese de çerçevesi yoktur
+                if (!CerceveliMi(s, kSol, y0 + ust, kSag, y0 + alt)) continue;
+                kareler.Add((kSol, y0 + ust, kSag, y0 + alt));
+            }
+
+        // Aynı hizadaki (x merkezi ortancaya yakın) kareler, yukarıdan aşağı
+        if (kareler.Count < 6) return;
+        var ortaX = Ortanca(kareler.Select(k => (k.Sol + k.Sag) / 2.0));
+        var boyut = Ortanca(kareler.Select(k => (double)(k.Sag - k.Sol)));
+        var hizali = kareler.Where(k => Math.Abs((k.Sol + k.Sag) / 2.0 - ortaX) < boyut).OrderBy(k => k.Ust).ToList();
+        if (hizali.Count != 6) return;
+
+        // Kutunun içi (kenar çizgisi hariç) ne kadar mürekkepli?
+        var oranlar = hizali.Select((k, i) =>
+        {
+            var pay = (int)Math.Ceiling((k.Sag - k.Sol) * 0.22);
+            return ((i + 1).ToString(), MurekkepOrani(s, k.Sol + pay, k.Ust + pay, k.Sag - pay + 1, k.Alt - pay + 1));
+        }).ToList();
+
+        var sirali = oranlar.Select(o => o.Item2).OrderBy(o => o).ToList();
+        var ortanca = sirali[sirali.Count / 2];
+        var enKoyu = oranlar.MaxBy(o => o.Item2);
+        var isaretli = enKoyu.Item2 > ortanca * 1.25 + 0.03 ? enKoyu.Item1 : null;
+
+        h.Icerik.Metin = string.Join(" ", oranlar.Select(o => $"{o.Item1}-{(o.Item1 == isaretli ? '☒' : '☐')}"));
+    }
+
+    /// <summary>Dikdörtgenin dört kenarının her biri en az %75 oranında koyu mu? (kenardan 3 piksel içeriye kadar)</summary>
+    private static bool CerceveliMi(OcrSayfasi s, int sol, int ust, int sag, int alt)
+    {
+        bool Koyu(int x, int y) => x >= 0 && y >= 0 && x < s.Genislik && y < s.Yukseklik && s.KoyuMu(x, y);
+        double Kenar(int uzunluk, Func<int, int, bool> koyuMu)
+        {
+            int bas = uzunluk * 15 / 100, son = uzunluk - bas, dolu = 0;
+            for (var i = bas; i < son; i++)
+                if (koyuMu(i, 0) || koyuMu(i, 1) || koyuMu(i, 2)) dolu++;
+            return son > bas ? (double)dolu / (son - bas) : 0;
+        }
+
+        int w = sag - sol + 1, h = alt - ust + 1;
+        return Kenar(w, (i, d) => Koyu(sol + i, ust + d)) >= 0.75
+            && Kenar(w, (i, d) => Koyu(sol + i, alt - d)) >= 0.75
+            && Kenar(h, (i, d) => Koyu(sol + d, ust + i)) >= 0.75
+            && Kenar(h, (i, d) => Koyu(sag - d, ust + i)) >= 0.75;
     }
 
     private static double Ortanca(IEnumerable<double> degerler)

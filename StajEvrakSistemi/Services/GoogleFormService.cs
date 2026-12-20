@@ -22,8 +22,15 @@ public class StajBasvuru
     public int StajGunSayisi { get; set; }
     public string? Adres { get; set; }
     public string? IsyeriAdresi { get; set; }
+    /// <summary>Ek-16'da işaretlenen rakam (1-6); yoksa profildeki metin</summary>
     public string? SaglikYardimiStatusu { get; set; }
     public int? OncekiStajGunSayisi { get; set; }
+
+    /// <summary>E / H (Ek-16'dan okunan)</summary>
+    public string? YurtdisiStaji { get; set; }
+
+    /// <summary>T.C. no 99 ile başlıyor ya da uyruk T.C. değil: "T.C. No / Uyruğu" sütununa uyruk da yazılır</summary>
+    public bool YabanciMi { get; set; }
 }
 
 /// <summary>Gönderim sonucu: controller/servis bunu loglar veya ekranda gösterir.</summary>
@@ -43,8 +50,8 @@ public class FormGonderimSonucu
         new() { Mesaj = mesaj, HttpDurumu = kod, TekrarDenenebilir = gecici };
 }
 
-/// <summary>Formdan okunan tek bir soru.</summary>
-public record FormSorusu(string Baslik, long EntryId, int Tur, bool Zorunlu)
+/// <summary>Formdan okunan tek bir soru. Secenekler: çoktan seçmeli / açılır liste / onay kutusu sorularda.</summary>
+public record FormSorusu(string Baslik, long EntryId, int Tur, bool Zorunlu, IReadOnlyList<string>? Secenekler = null)
 {
     public const int TurTarih = 9;
     public const int TurBolumBasligi = 8;

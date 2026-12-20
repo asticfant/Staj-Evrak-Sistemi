@@ -196,7 +196,10 @@
             <h2 class="kagit-baslik">Belgeden okunan alanlar</h2>
             @if (Model.OkunanAlanlar.Count == 0)
             {
-                <p class="text-secondary mb-0">Bu belge otomatik okunmadı. Resim ve taranmış belgeler final aşamasında OCR ile okunacak.</p>
+                <p class="text-secondary mb-0">
+                    Bu belgeden alan okunamadı (eski Word .doc, farklı bir şablon ya da okunamayacak kadar bulanık bir görüntü).
+                    "Belgeyi aç" ile dosyayı inceleyip durumu elle belirleyebilirsin.
+                </p>
             }
             else
             {

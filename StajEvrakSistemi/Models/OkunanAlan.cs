@@ -1,6 +1,6 @@
 namespace StajEvrakSistemi.Models;
 
-/// <summary>Belgeden okunan bir alan (vizede Word/PDF, finalde OCR).</summary>
+/// <summary>Belgeden okunan bir alan (Word, PDF ya da OCR ile).</summary>
 public class OkunanAlan
 {
     public int Id { get; set; }
